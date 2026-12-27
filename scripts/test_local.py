@@ -124,16 +124,19 @@ def test_local_server_and_pwa(root: Path):
             page.route("https://api.github.com/**", handle_gh)
             page.goto(f"{base_url}/index.html", wait_until="networkidle")
             assert "Hindi Shorts" in page.title(), f"Unexpected title: {page.title()}"
+            # Clean default screen starts with Admin panel collapsed
+            assert "hidden" in (page.get_attribute("#setupCard", "class") or "")
 
-            # Verify Local Phone/PC mode auto-detects origin & queries /api/status cleanly
+            # Open Admin panel & verify Local Phone/PC mode auto-detects origin + /api/status
+            page.click("#toggleSetupBtn")
+            page.wait_for_selector("#setupCard:not(.hidden)", timeout=3000)
             page.click("#modeLocalBtn")
             page.wait_for_selector("#modeLocalBtn.active", timeout=3000)
+            page.wait_for_selector("#localCfg:not(.hidden)", timeout=3000)
             page.wait_for_function(
                 "() => document.getElementById('statusBody').innerText.includes('Ready on local device')",
                 timeout=3000,
             )
-            page.click("#toggleSetupBtn")
-            page.wait_for_selector("#localCfg:not(.hidden)", timeout=3000)
             assert page.input_value("#localUrl") == base_url, f"Expected auto localUrl {base_url}, got {page.input_value('#localUrl')}"
 
             # Expand Custom Script paste box & test raw_story carry-over
@@ -142,33 +145,60 @@ def test_local_server_and_pwa(root: Path):
             pasted_lines = "गुस्सा दिमाग का दुश्मन है।\nगहरी सांस लो और शांत हो जाओ।\nयही असली जीत है।"
             page.fill("#rawStoryInput", pasted_lines)
 
-            # Switch back to Cloud mode and verify GitHub setup + workflow dispatch carries raw_story
+            # Switch back to Cloud mode, fill repo/token, test Magic Parent Link generation + dispatch
             page.click("#modeCloudBtn")
             page.wait_for_selector("#cloudCfg:not(.hidden)", timeout=3000)
             page.fill("#ghRepo", "yugpanchal/hindi-shorts-autopilot")
             page.fill("#ghToken", "dummy_test_token")
+            page.click("#copyParentBtn")
+            share_txt = page.inner_text("#shareOut")
+            assert "#k=" in share_txt and "family=1" in share_txt, f"Bad share link: {share_txt}"
+            magic_url = share_txt.split("Copied Parent Link: ", 1)[1].strip()
+
             page.click("#saveCfgBtn")
             page.wait_for_selector("a.yt-btn", timeout=5000)
             yt_href = page.get_attribute("a.yt-btn", "href")
             assert yt_href == "https://www.youtube.com/shorts/demo123xyz", f"Bad YT link: {yt_href}"
 
             chips = page.locator("#presetChips .chip")
-            assert chips.count() >= 3
+            assert chips.count() == 4
             chips.nth(1).click()
             assert "अकबर-बीरबल" in page.input_value("#topicInput")
             assert page.input_value("#styleSelect") == "tall-tale-hindi"
 
             page.click("#goBtn")
             page.wait_for_timeout(300)
-            assert dispatched, "No Cloud workflow dispatch sent"
-            assert dispatched[0]["inputs"]["style"] == "tall-tale-hindi"
+            assert dispatched and dispatched[0]["inputs"]["style"] == "tall-tale-hindi"
             assert "गुस्सा" in dispatched[0]["inputs"]["raw_story"]
 
             out_shot = root / "work/pwa_mobile_preview.png"
             out_shot.parent.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(out_shot), full_page=True)
+
+            # Test Magic Parent Link on a fresh clean phone browser context (zero prior localStorage!)
+            parent_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+            parent_ctx.route("https://api.github.com/**", handle_gh)
+            p_page = parent_ctx.new_page()
+            p_page.on("pageerror", lambda e: errors.append(str(e)))
+            p_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+            p_page.goto(magic_url, wait_until="networkidle")
+            assert p_page.evaluate("() => location.hash") == "", "Hash secret must be stripped cleanly from address bar"
+            assert "hidden" in (p_page.get_attribute("#toggleSetupBtn", "class") or "")
+            p_page.wait_for_selector("a.yt-btn", timeout=5000)
+
+            # Parent picks visual 2D card & chip and taps 1 big button
+            p_page.click("#presetChips .chip >> nth=0")
+            assert p_page.input_value("#styleSelect") == "inside-out-hindi"
+            p_page.click("#goBtn")
+            p_page.wait_for_timeout(300)
+            assert len(dispatched) == 2 and dispatched[1]["inputs"]["style"] == "inside-out-hindi"
+
+            parent_shot = root / "work/pwa_parent_preview.png"
+            p_page.screenshot(path=str(parent_shot), full_page=True)
+            parent_ctx.close()
+
             assert not errors, f"Console/JS errors on PWA: {errors}"
-            print(f"[OK] Cloud + Local PWA verified (0 errors). Screenshot: {out_shot}", flush=True)
+            print(f"[OK] Admin + Magic Parent Link PWA verified (0 errors). Shots: {out_shot}, {parent_shot}", flush=True)
             browser.close()
     finally:
         srv.shutdown()

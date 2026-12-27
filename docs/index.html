@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
-  <title>Hindi Shorts Autopilot</title>
+  <title>कहानी स्टूडियो · Hindi Shorts</title>
   <style>
     :root {
       --bg: #0b0e16; --card: #141926; --border: #252c3f; --text: #f3f5fa;
@@ -18,11 +18,11 @@
     body {
       margin: 0; background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
-      padding: 16px 16px 40px; max-width: 520px; margin-inline: auto;
+      padding: 16px 16px 44px; max-width: 500px; margin-inline: auto;
     }
     header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-    h1 { font-size: 20px; margin: 0; display: flex; align-items: center; gap: 8px; }
-    .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; background: rgba(255,212,59,0.14); color: var(--gold); font-weight: 700; }
+    h1 { font-size: 22px; margin: 0; display: flex; align-items: center; gap: 8px; }
+    .badge { font-size: 11px; padding: 4px 9px; border-radius: 99px; background: rgba(255,212,59,0.16); color: var(--gold); font-weight: 700; }
     .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; font-size: 13px; cursor: pointer; }
     .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
     .mode-tab {
@@ -30,56 +30,78 @@
       padding: 10px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center;
     }
     .mode-tab.active { border-color: var(--gold); color: var(--gold); background: rgba(255,212,59,0.08); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; margin-bottom: 14px; }
+    .step-lbl { display: block; font-size: 14px; color: var(--gold); font-weight: 700; margin-bottom: 8px; }
     label { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.4px; }
     textarea, input, select {
       width: 100%; background: #0d111b; color: var(--text); border: 1px solid var(--border);
-      border-radius: 12px; padding: 12px; font-size: 15px; font-family: inherit;
+      border-radius: 12px; padding: 13px; font-size: 16px; font-family: inherit;
     }
-    textarea { min-height: 82px; resize: vertical; }
+    textarea { min-height: 92px; resize: vertical; line-height: 1.45; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-    .mic-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
+    .mic-row { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
     .btn-mic {
-      flex: 0 0 auto; background: #1c2438; border: 1px solid var(--border); color: var(--gold);
-      border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+      width: 100%; background: #1d263b; border: 1px solid #35415e; color: var(--gold);
+      border-radius: 12px; padding: 13px 16px; font-size: 16px; font-weight: 700; cursor: pointer;
     }
-    .btn-mic.listening { background: rgba(255, 87, 51, 0.25); border-color: var(--accent); color: #fff; }
+    .btn-mic.listening { background: rgba(255, 87, 51, 0.28); border-color: var(--accent); color: #fff; }
+    .style-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+    .style-card {
+      background: #0f1421; border: 2px solid var(--border); color: var(--text); border-radius: 14px;
+      padding: 13px 10px; cursor: pointer; text-align: center; font-family: inherit;
+    }
+    .style-card strong { display: block; font-size: 15px; margin-bottom: 3px; }
+    .style-card span { display: block; font-size: 12px; color: var(--muted); }
+    .style-card.active { border-color: var(--gold); background: rgba(255,212,59,0.10); }
+    .style-card.active strong { color: var(--gold); }
     .btn-primary {
-      width: 100%; margin-top: 14px; padding: 15px; border: 0; border-radius: 14px;
-      background: linear-gradient(135deg, #ffd43b, #ff922b); color: #111; font-size: 16px; font-weight: 800; cursor: pointer;
+      width: 100%; margin-top: 16px; padding: 17px 14px; border: 0; border-radius: 15px;
+      background: linear-gradient(135deg, #ffd43b, #ff922b); color: #111; font-size: 17px; font-weight: 800; cursor: pointer;
     }
     .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .chip { font-size: 12px; background: #101522; border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; border-radius: 99px; cursor: pointer; }
-    .status-box { font-size: 14px; line-height: 1.5; }
-    .pill { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+    .btn-share {
+      width: 100%; margin-top: 10px; padding: 12px; border-radius: 12px;
+      border: 1px solid var(--ok); background: rgba(56,217,169,0.12); color: var(--ok); font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .chip {
+      font-size: 13px; background: #101522; border: 1px solid var(--border); color: var(--text);
+      padding: 10px 9px; border-radius: 12px; cursor: pointer; text-align: left; line-height: 1.3; font-family: inherit;
+    }
+    .chip:active { border-color: var(--gold); }
+    .status-box { font-size: 15px; line-height: 1.55; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; margin-right: 6px; }
     .p-wait { background: rgba(255,212,59,0.16); color: var(--gold); }
     .p-ok { background: rgba(56,217,169,0.16); color: var(--ok); }
     .p-err { background: rgba(255,107,107,0.16); color: var(--err); }
-    a.yt-btn {
-      display: block; text-align: center; margin-top: 10px; padding: 12px; border-radius: 12px;
-      background: #ff0033; color: #fff; text-decoration: none; font-weight: 700;
+    a.yt-btn, a.dl-btn {
+      display: block; text-align: center; margin-top: 12px; padding: 14px; border-radius: 12px;
+      color: #fff; text-decoration: none; font-weight: 800; font-size: 15px;
     }
+    a.yt-btn { background: #ff0033; }
+    a.dl-btn { background: #1f2a44; border: 1px solid var(--gold); color: var(--gold); }
     video { width: 100%; max-height: 420px; border-radius: 12px; margin-top: 10px; background: #000; }
     .hidden { display: none; }
     .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .footer-admin { text-align: center; margin-top: 14px; }
+    .footer-admin button { background: none; border: 0; color: #56607a; font-size: 12px; cursor: pointer; text-decoration: underline; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Hindi Shorts <span class="badge">$0 STUDIO</span></h1>
-    <button id="toggleSetupBtn" class="btn-ghost" type="button">Setup</button>
+    <h1>🙏 कहानी स्टूडियो <span class="badge">YouTube Shorts</span></h1>
+    <button id="toggleSetupBtn" class="btn-ghost" type="button">⚙ Admin</button>
   </header>
 
-  <div class="mode-tabs">
-    <button id="modeCloudBtn" class="mode-tab active" type="button">☁️ Cloud (Laptop Off)</button>
-    <button id="modeLocalBtn" class="mode-tab" type="button">📱 Local Phone / PC</button>
-  </div>
-
   <section id="setupCard" class="card hidden">
+    <div class="mode-tabs">
+      <button id="modeCloudBtn" class="mode-tab active" type="button">☁️ Cloud (Laptop Off)</button>
+      <button id="modeLocalBtn" class="mode-tab" type="button">📱 Local Phone / PC</button>
+    </div>
+
     <div id="cloudCfg">
       <label for="ghRepo">GitHub Repository (owner/repo)</label>
-      <input id="ghRepo" placeholder="username/hindi-shorts-autopilot" />
+      <input id="ghRepo" placeholder="YugPanchal/hindi-shorts-autopilot" />
       <label for="ghToken" style="margin-top:12px;">GitHub Fine-Grained Token (Actions Read/Write)</label>
       <input id="ghToken" type="password" placeholder="github_pat_..." />
     </div>
@@ -87,77 +109,97 @@
       <label for="localUrl">Local Server URL (Phone Termux or PC Wi-Fi)</label>
       <input id="localUrl" placeholder="http://127.0.0.1:8787" />
     </div>
-    <div class="hint">Saved locally on your device only.</div>
-    <button id="saveCfgBtn" class="btn-primary" type="button" style="margin-top:12px;padding:11px;">Save Connection</button>
+
+    <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
+      <button id="toggleRawBtn" class="btn-ghost" type="button" style="width:100%;font-size:12px;">+ Paste Custom Script (0 AI Quota) / Advanced</button>
+      <div id="rawBox" class="hidden" style="margin-top:10px;">
+        <label for="rawStoryInput">Optional Full Hindi Story Lines (Bypass AI Limits)</label>
+        <textarea id="rawStoryInput" placeholder="हर वाक्य नई लाइन या पूर्णविराम (।) से अलग लिखें।"></textarea>
+        <div class="row">
+          <div>
+            <label for="styleSelect">Style</label>
+            <select id="styleSelect">
+              <option value="tall-tale-hindi">Tall Tale 3D (Stories)</option>
+              <option value="inside-out-hindi">Inside Out 2D (Explainer)</option>
+            </select>
+          </div>
+          <div>
+            <label for="durSelect">Length</label>
+            <select id="durSelect">
+              <option value="65">65s (Full Short)</option>
+              <option value="35">35s (Quick Reel)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label for="voiceSelect">Voice</label>
+            <select id="voiceSelect">
+              <option value="hi-IN-MadhurNeural">Madhur (Male)</option>
+              <option value="hi-IN-SwaraNeural">Swara (Female)</option>
+            </select>
+          </div>
+          <div>
+            <label for="privacySelect">YouTube Privacy</label>
+            <select id="privacySelect">
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Private</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button id="saveCfgBtn" class="btn-primary" type="button" style="margin-top:12px;padding:12px;font-size:15px;">Save Admin Connection</button>
+    <button id="copyParentBtn" class="btn-share" type="button">🔗 Copy 1-Click Parent Link (WhatsApp Ready)</button>
+    <div id="shareOut" class="hint" style="word-break:break-all;"></div>
   </section>
 
   <main class="card">
-    <label for="topicInput">Story / Video Prompt (Hindi or Hinglish)</label>
-    <textarea id="topicInput" placeholder="जैसे: तेनालीराम और सोने की बिल्ली — 60s मज़ेदार कहानी"></textarea>
+    <span class="step-lbl">1. बोलकर बताएं या कहानी लिखें</span>
+    <textarea id="topicInput" placeholder="जैसे: श्रवण कुमार की भक्ति, या अकबर-बीरबल की कहानी..."></textarea>
     <div class="mic-row">
-      <button id="micBtn" class="btn-mic" type="button">🎤 Speak Prompt</button>
-      <button id="toggleRawBtn" class="btn-ghost" type="button" style="padding:8px 10px;font-size:12px;">+ Paste Custom Script (0 AI Quota)</button>
+      <button id="micBtn" class="btn-mic" type="button">🎤 बोलकर बताएं (Speak Hindi)</button>
     </div>
-    <div id="micStatus" class="hint" style="margin-top:4px;">Tap mic &amp; speak in Hindi</div>
-
-    <div id="rawBox" class="hidden" style="margin-top:10px;">
-      <label for="rawStoryInput">Optional Full Hindi Story Lines (Bypass AI Limits)</label>
-      <textarea id="rawStoryInput" placeholder="हर वाक्य नई लाइन या पूर्णविराम (।) से अलग लिखें — ChatGPT/Claude से कॉपी कर सकते हैं।"></textarea>
-    </div>
+    <div id="micStatus" class="hint">माइक दबाएं और हिंदी में बोलें — या नीचे से कहानी चुनें</div>
 
     <div class="chips" id="presetChips">
-      <button type="button" class="chip" data-topic="गीता और विज्ञान: डर लगने पर दिमाग़ में क्या होता है?" data-style="inside-out-hindi">गीता + विज्ञान (डर)</button>
-      <button type="button" class="chip" data-topic="अकबर-बीरबल: बिना छुए छोटी लकीर बड़ी कैसे हुई?" data-style="tall-tale-hindi">अकबर-बीरबल कहानी</button>
-      <button type="button" class="chip" data-topic="चाणक्य नीति: जब कोई अपमान करे तो क्या करें?" data-style="inside-out-hindi">चाणक्य दिमाग़ सूत्र</button>
+      <button type="button" class="chip" data-topic="गीता ज्ञान: गुस्से और डर में मन को शांत कैसे रखें?" data-style="inside-out-hindi">🙏 गीता ज्ञान: मन शांत कैसे रखें</button>
+      <button type="button" class="chip" data-topic="अकबर-बीरबल: बिना छुए छोटी लकीर बड़ी कैसे हुई?" data-style="tall-tale-hindi">👑 अकबर-बीरबल की मज़ेदार कहानी</button>
+      <button type="button" class="chip" data-topic="दिमाग का विज्ञान: तनाव होने पर शरीर में क्या होता है?" data-style="inside-out-hindi">🧠 शरीर विज्ञान: गुस्से में क्या होता है</button>
+      <button type="button" class="chip" data-topic="चाणक्य नीति: सच्चे और स्वार्थी इंसान की पहचान कैसे करें?" data-style="tall-tale-hindi">✨ चाणक्य नीति: सच्चे दोस्त की पहचान</button>
     </div>
 
-    <div class="row">
-      <div>
-        <label for="styleSelect">Style</label>
-        <select id="styleSelect">
-          <option value="inside-out-hindi">Inside Out 2D (~2m)</option>
-          <option value="tall-tale-hindi">Tall Tale 3D (Stories)</option>
-        </select>
-      </div>
-      <div>
-        <label for="durSelect">Length</label>
-        <select id="durSelect">
-          <option value="65">65s (Full Short)</option>
-          <option value="35">35s (Quick Reel)</option>
-        </select>
-      </div>
+    <span class="step-lbl" style="margin-top:16px;">2. वीडियो का रूप चुनें</span>
+    <div class="style-grid" id="styleCards">
+      <button type="button" class="style-card active" data-style="tall-tale-hindi">
+        <strong>🎬 3D कार्टून कहानी</strong>
+        <span>अकबर-बीरबल / नैतिक कथा</span>
+      </button>
+      <button type="button" class="style-card" data-style="inside-out-hindi">
+        <strong>🧠 2D ज्ञान वीडियो</strong>
+        <span>मन, सेहत और गीता</span>
+      </button>
     </div>
 
-    <div class="row">
-      <div>
-        <label for="voiceSelect">Voice</label>
-        <select id="voiceSelect">
-          <option value="hi-IN-MadhurNeural">Madhur (Male)</option>
-          <option value="hi-IN-SwaraNeural">Swara (Female)</option>
-        </select>
-      </div>
-      <div>
-        <label for="privacySelect">YouTube Privacy</label>
-        <select id="privacySelect">
-          <option value="unlisted">Unlisted</option>
-          <option value="public">Public</option>
-          <option value="private">Private</option>
-        </select>
-      </div>
-    </div>
-
-    <button id="goBtn" class="btn-primary" type="button">🚀 Make Video &amp; Upload to YouTube</button>
+    <button id="goBtn" class="btn-primary" type="button">🎬 वीडियो बनाएं और YouTube पर डालें</button>
   </main>
 
   <section class="card status-box" id="statusCard">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong id="statusTitle">Latest Cloud Job</strong>
-      <button id="refreshBtn" class="btn-ghost" type="button" style="padding:5px 10px;">Refresh</button>
+      <strong id="statusTitle">ताज़ा स्टेटस (Status)</strong>
+      <button id="refreshBtn" class="btn-ghost" type="button" style="padding:5px 10px;">रिफ्रेश</button>
     </div>
-    <div id="statusBody" class="hint" style="margin-top:10px;">Ready. Tap "Make Video" to trigger build.</div>
+    <div id="statusBody" class="hint" style="margin-top:10px;font-size:14px;color:var(--text);">तैयार! ऊपर विषय चुनें और पीला बटन दबाएं।</div>
   </section>
 
+  <div class="footer-admin">
+    <button id="footerAdminBtn" type="button">⚙ Admin / Advanced Setup</button>
+  </div>
+
   <script>
+    const DEFAULT_REPO = 'YugPanchal/hindi-shorts-autopilot';
     const els = {
       modeCloudBtn: document.getElementById('modeCloudBtn'),
       modeLocalBtn: document.getElementById('modeLocalBtn'),
@@ -165,10 +207,13 @@
       localCfg: document.getElementById('localCfg'),
       setupCard: document.getElementById('setupCard'),
       toggleSetupBtn: document.getElementById('toggleSetupBtn'),
+      footerAdminBtn: document.getElementById('footerAdminBtn'),
       ghRepo: document.getElementById('ghRepo'),
       ghToken: document.getElementById('ghToken'),
       localUrl: document.getElementById('localUrl'),
       saveCfgBtn: document.getElementById('saveCfgBtn'),
+      copyParentBtn: document.getElementById('copyParentBtn'),
+      shareOut: document.getElementById('shareOut'),
       topicInput: document.getElementById('topicInput'),
       rawBox: document.getElementById('rawBox'),
       toggleRawBtn: document.getElementById('toggleRawBtn'),
@@ -185,13 +230,39 @@
       statusBody: document.getElementById('statusBody'),
     };
 
+    function ingestMagicHash() {
+      const h = location.hash || '';
+      if (!h.includes('k=')) return;
+      try {
+        const params = new URLSearchParams(h.slice(1));
+        const b64 = params.get('k');
+        if (b64) {
+          const jsonStr = decodeURIComponent(escape(atob(b64.replace(/-/g, '+').replace(/_/g, '/'))));
+          const parsed = JSON.parse(jsonStr);
+          if (parsed.repo) localStorage.setItem('hs_repo', parsed.repo);
+          if (parsed.tok) localStorage.setItem('hs_tok', parsed.tok);
+          localStorage.setItem('hs_mode', 'cloud');
+        }
+        if (params.get('family') === '1') localStorage.setItem('hs_family', '1');
+        history.replaceState(null, '', location.pathname + location.search);
+      } catch {}
+    }
+    ingestMagicHash();
+
     let runMode = localStorage.getItem('hs_mode') || (location.port === '8787' ? 'local' : 'cloud');
     let pollTimer = null;
 
     function guessRepo() {
       const m = location.hostname.match(/^([^.]+)\.github\.io$/);
       const seg = location.pathname.split('/').filter(Boolean)[0];
-      return (m && seg) ? `${m[1]}/${seg}` : '';
+      return (m && seg) ? `${m[1]}/${seg}` : DEFAULT_REPO;
+    }
+
+    function syncStyleCards(val) {
+      els.styleSelect.value = val;
+      document.querySelectorAll('#styleCards .style-card').forEach((c) => {
+        c.classList.toggle('active', c.dataset.style === val);
+      });
     }
 
     function applyModeUI() {
@@ -200,58 +271,85 @@
       els.modeLocalBtn.classList.toggle('active', isLocal);
       els.cloudCfg.classList.toggle('hidden', isLocal);
       els.localCfg.classList.toggle('hidden', !isLocal);
-      els.statusTitle.textContent = isLocal ? 'Latest Local Build' : 'Latest Cloud Job';
+      els.statusTitle.textContent = isLocal ? 'ताज़ा स्टेटस (Local Device)' : 'ताज़ा स्टेटस (Cloud)';
     }
 
     function loadCfg() {
       const savedRepo = localStorage.getItem('hs_repo') || guessRepo();
       const savedTok = localStorage.getItem('hs_tok') || '';
       const savedLocal = localStorage.getItem('hs_local') || (location.port ? location.origin : 'http://127.0.0.1:8787');
+      const isFamily = localStorage.getItem('hs_family') === '1';
       els.ghRepo.value = savedRepo;
       els.ghToken.value = savedTok;
       els.localUrl.value = savedLocal;
       applyModeUI();
-      if (runMode === 'cloud' && (!savedRepo || !savedTok)) els.setupCard.classList.remove('hidden');
+      if (isFamily) els.toggleSetupBtn.classList.add('hidden');
+      if (runMode === 'cloud' && !savedTok && !isFamily) {
+        els.statusBody.innerHTML = '<span class="pill p-wait">SETUP</span> एक बार ऊपर <b>⚙ Admin</b> दबाकर GitHub टोकन जोड़ें (या बेटे का WhatsApp लिंक खोलें)।';
+      }
       return { repo: savedRepo, tok: savedTok, local: savedLocal.replace(/\/+$/, '') };
     }
 
     els.modeCloudBtn.onclick = () => { runMode = 'cloud'; localStorage.setItem('hs_mode', 'cloud'); applyModeUI(); pollStatus(); };
-    els.modeLocalBtn.onclick = () => { runMode = 'local'; localStorage.setItem('hs_mode', 'local'); els.setupCard.classList.add('hidden'); applyModeUI(); pollStatus(); };
+    els.modeLocalBtn.onclick = () => { runMode = 'local'; localStorage.setItem('hs_mode', 'local'); applyModeUI(); pollStatus(); };
     els.toggleSetupBtn.onclick = () => els.setupCard.classList.toggle('hidden');
+    els.footerAdminBtn.onclick = () => { els.setupCard.classList.toggle('hidden'); els.setupCard.scrollIntoView({ behavior: 'smooth' }); };
     els.toggleRawBtn.onclick = () => els.rawBox.classList.toggle('hidden');
 
-    els.saveCfgBtn.onclick = () => {
-      localStorage.setItem('hs_repo', els.ghRepo.value.trim());
+    function persistAdminFields() {
+      localStorage.setItem('hs_repo', els.ghRepo.value.trim() || DEFAULT_REPO);
       localStorage.setItem('hs_tok', els.ghToken.value.trim());
       localStorage.setItem('hs_local', els.localUrl.value.trim());
+    }
+
+    els.saveCfgBtn.onclick = () => {
+      persistAdminFields();
       els.setupCard.classList.add('hidden');
       pollStatus();
+    };
+
+    els.copyParentBtn.onclick = async () => {
+      persistAdminFields();
+      const repo = els.ghRepo.value.trim() || DEFAULT_REPO;
+      const tok = els.ghToken.value.trim();
+      if (!tok) { alert('कृपया पहले GitHub Token डालें।'); return; }
+      const raw = JSON.stringify({ repo, tok });
+      const b64 = btoa(unescape(encodeURIComponent(raw))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const base = location.href.split('#')[0].split('?')[0];
+      const magicUrl = `${base}#k=${b64}&family=1`;
+      try { await navigator.clipboard.writeText(magicUrl); } catch {}
+      els.shareOut.textContent = 'Copied Parent Link: ' + magicUrl;
     };
 
     document.querySelectorAll('#presetChips .chip').forEach((btn) => {
       btn.onclick = () => {
         els.topicInput.value = btn.dataset.topic;
-        els.styleSelect.value = btn.dataset.style;
+        syncStyleCards(btn.dataset.style);
       };
     });
+
+    document.querySelectorAll('#styleCards .style-card').forEach((card) => {
+      card.onclick = () => syncStyleCards(card.dataset.style);
+    });
+    els.styleSelect.onchange = () => syncStyleCards(els.styleSelect.value);
 
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
       els.micBtn.disabled = true;
-      els.micStatus.textContent = 'Voice input unavailable in this browser (type prompt instead)';
+      els.micStatus.textContent = 'बोलकर लिखने के लिए Chrome खोलें — या ऊपर लिखें';
     } else {
       const rec = new SpeechRec();
       rec.lang = 'hi-IN';
       rec.interimResults = false;
-      els.micBtn.onclick = () => { els.micBtn.classList.add('listening'); els.micStatus.textContent = 'Listening (Hindi)...'; rec.start(); };
-      rec.onresult = (e) => { els.topicInput.value = e.results[0][0].transcript; els.micStatus.textContent = 'Captured!'; };
-      rec.onerror = () => { els.micStatus.textContent = 'Mic error/cancelled'; };
+      els.micBtn.onclick = () => { els.micBtn.classList.add('listening'); els.micStatus.textContent = 'सुन रहा हूँ... हिंदी में बोलें'; rec.start(); };
+      rec.onresult = (e) => { els.topicInput.value = e.results[0][0].transcript; els.micStatus.textContent = 'कहानी लिख दी गई है!'; };
+      rec.onerror = () => { els.micStatus.textContent = 'आवाज़ साफ़ नहीं मिली — फिर कोशिश करें'; };
       rec.onend = () => els.micBtn.classList.remove('listening');
     }
 
     async function ghFetch(path, opts = {}) {
       const { repo, tok } = loadCfg();
-      if (!repo || !tok) throw new Error('Open Setup and enter GitHub repo + token first.');
+      if (!repo || !tok) throw new Error('कृपया ⚙ Admin में GitHub टोकन जोड़ें।');
       const r = await fetch(`https://api.github.com/repos/${repo}${path}`, {
         ...opts,
         headers: {
@@ -271,19 +369,19 @@
       if (runMode === 'local') {
         try {
           const st = await (await fetch(`${cfg.local}/api/status`)).json();
-          const pill = st.status === 'completed' ? '<span class="pill p-ok">COMPLETED</span>'
-            : st.status === 'failed' ? '<span class="pill p-err">FAILED</span>'
-            : st.status === 'running' ? '<span class="pill p-wait">RUNNING</span>'
+          const pill = st.status === 'completed' ? '<span class="pill p-ok">तैयार</span>'
+            : st.status === 'failed' ? '<span class="pill p-err">त्रुटि</span>'
+            : st.status === 'running' ? '<span class="pill p-wait">बन रहा है</span>'
             : '<span class="pill p-ok">LOCAL READY</span>';
           let extra = '';
           if (st.status === 'completed' && st.summary) {
-            const yt = st.summary.youtube_url ? `<a class="yt-btn" href="${st.summary.youtube_url}" target="_blank" rel="noopener">▶ Watch Short on YouTube</a>` : '';
+            const yt = st.summary.youtube_url ? `<a class="yt-btn" href="${st.summary.youtube_url}" target="_blank" rel="noopener">▶ YouTube पर वीडियो देखें</a>` : '';
             extra = `<video controls playsinline src="${cfg.local}/api/preview/short.mp4?ts=${Date.now()}"></video>${yt}`;
           }
           els.statusBody.innerHTML = `${pill} ${st.message || ''}${extra}`;
           if (st.status === 'running') pollTimer = setTimeout(pollStatus, 4000);
-        } catch (err) {
-          els.statusBody.innerHTML = `<span class="pill p-err">OFFLINE</span> Start <code>python scripts/local_server.py</code> on Termux or PC.`;
+        } catch {
+          els.statusBody.innerHTML = '<span class="pill p-err">OFFLINE</span> Local सर्वर बंद है (Termux या PC चलाएं)।';
         }
         return;
       }
@@ -292,12 +390,21 @@
       try {
         const res = await (await ghFetch('/actions/workflows/generate_and_upload.yml/runs?per_page=1')).json();
         const run = res.workflow_runs?.[0];
-        if (!run) { els.statusBody.innerHTML = 'No cloud runs yet.'; return; }
-        const st = run.status === 'completed'
-          ? (run.conclusion === 'success' ? '<span class="pill p-ok">COMPLETED</span>' : `<span class="pill p-err">${run.conclusion.toUpperCase()}</span>`)
-          : `<span class="pill p-wait">${run.status.toUpperCase()}</span>`;
+        if (!run) { els.statusBody.innerHTML = 'अभी कोई वीडियो नहीं बना है। ऊपर विषय चुनकर बटन दबाएं!'; return; }
 
-        let ytHtml = '';
+        let pill = '<span class="pill p-wait">बन रहा है</span>';
+        let msg = 'वीडियो बन रहा है... कृपया 2-3 मिनट रुकें (आप फोन बंद भी कर सकते हैं)।';
+        if (run.status === 'completed') {
+          if (run.conclusion === 'success') {
+            pill = '<span class="pill p-ok">तैयार</span>';
+            msg = 'आपका वीडियो तैयार है!';
+          } else {
+            pill = '<span class="pill p-err">असफल</span>';
+            msg = `वीडियो बनने में समस्या आई (${run.conclusion})।`;
+          }
+        }
+
+        let actionHtml = '';
         if (run.status === 'completed' && run.conclusion === 'success') {
           try {
             const jobs = await (await ghFetch(`/actions/runs/${run.id}/jobs`)).json();
@@ -305,21 +412,29 @@
             if (jid) {
               const txt = await (await ghFetch(`/actions/jobs/${jid}/logs`)).text();
               const m = txt.match(/https:\/\/www\.youtube\.com\/shorts\/[A-Za-z0-9_-]+/);
-              if (m) ytHtml = `<a class="yt-btn" href="${m[0]}" target="_blank" rel="noopener">▶ Watch Short on YouTube</a>`;
+              if (m) actionHtml += `<a class="yt-btn" href="${m[0]}" target="_blank" rel="noopener">▶ YouTube पर वीडियो देखें</a>`;
             }
           } catch {}
+          if (!actionHtml) {
+            try {
+              const rel = await (await ghFetch('/releases/latest')).json();
+              const mp4 = (rel.assets || []).find((a) => a.name.endsWith('.mp4'));
+              if (mp4) actionHtml += `<a class="dl-btn" href="${mp4.browser_download_url}" target="_blank" rel="noopener">⬇ तैयार वीडियो (MP4) देखें / डाउनलोड करें</a>`;
+            } catch {}
+          }
         }
-        els.statusBody.innerHTML = `${st} <strong>Run #${run.run_number}</strong><br><span class="hint">${new Date(run.updated_at).toLocaleString()}</span><br><a href="${run.html_url}" target="_blank" rel="noopener" style="color:var(--gold);font-size:13px;">View Cloud Logs &amp; MP4 Artifact →</a>${ytHtml}`;
+
+        els.statusBody.innerHTML = `${pill} <strong>#${run.run_number}</strong> — ${msg}<br><span class="hint">${new Date(run.updated_at).toLocaleString()}</span>${actionHtml}`;
         if (run.status !== 'completed') pollTimer = setTimeout(pollStatus, 10000);
       } catch (err) {
-        els.statusBody.innerHTML = `<span class="pill p-err">ERROR</span> ${err.message}`;
+        els.statusBody.innerHTML = `<span class="pill p-err">समस्या</span> ${err.message}`;
       }
     }
 
     els.goBtn.onclick = async () => {
       const topic = els.topicInput.value.trim();
       const raw_story = els.rawStoryInput.value.trim();
-      if (!topic) { alert('Please enter or speak a Hindi story prompt first.'); return; }
+      if (!topic) { alert('कृपया पहले कहानी का विषय लिखें या माइक से बोलें।'); return; }
       els.goBtn.disabled = true;
       const payload = {
         topic,
@@ -335,19 +450,19 @@
           const { local } = loadCfg();
           const r = await fetch(`${local}/api/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
           if (!r.ok) throw new Error(await r.text());
-          els.statusBody.innerHTML = '<span class="pill p-wait">RUNNING</span> Local render started...';
+          els.statusBody.innerHTML = '<span class="pill p-wait">बन रहा है</span> वीडियो आपके डिवाइस पर बनना शुरू हो गया है...';
           setTimeout(pollStatus, 2500);
         } else {
-          els.statusBody.innerHTML = '<span class="pill p-wait">DISPATCHING</span> Sending job to GitHub cloud...';
+          els.statusBody.innerHTML = '<span class="pill p-wait">शुरू हो रहा है</span> काम भेजा जा रहा है...';
           await ghFetch('/actions/workflows/generate_and_upload.yml/dispatches', {
             method: 'POST',
             body: JSON.stringify({ ref: 'main', inputs: payload }),
           });
-          els.statusBody.innerHTML = '<span class="pill p-wait">QUEUED</span> Cloud worker started! You can close your phone...';
+          els.statusBody.innerHTML = '<span class="pill p-wait">कतार में है</span> वीडियो बनना शुरू हो गया है! लगभग 2-3 मिनट लगेंगे।';
           setTimeout(pollStatus, 3500);
         }
       } catch (err) {
-        els.statusBody.innerHTML = `<span class="pill p-err">FAILED</span> ${err.message}`;
+        els.statusBody.innerHTML = `<span class="pill p-err">समस्या</span> ${err.message}`;
       } finally {
         els.goBtn.disabled = false;
       }
@@ -355,6 +470,7 @@
 
     els.refreshBtn.onclick = pollStatus;
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    syncStyleCards(els.styleSelect.value);
     loadCfg();
     pollStatus();
   </script>

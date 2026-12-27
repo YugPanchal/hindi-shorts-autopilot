@@ -56,6 +56,8 @@ jobs:
   build_and_upload:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -119,3 +121,15 @@ jobs:
             work/job/youtube_meta.json
             work/job/run_summary.json
           retention-days: 14
+
+      - name: Publish direct MP4 Release link (playable without GitHub login)
+        if: success() && inputs.skip_upload != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f work/job/renders/short.mp4 ]; then
+            TAG="short-${{ github.run_number }}"
+            TITLE=$(python -c "import json; print(json.load(open('work/job/youtube_meta.json', encoding='utf-8'))['title'])")
+            DESC=$(python -c "import json; print(json.load(open('work/job/youtube_meta.json', encoding='utf-8'))['description'])")
+            gh release create "$TAG" work/job/renders/short.mp4 --title "$TITLE" --notes "$DESC"
+          fi
