@@ -64,7 +64,7 @@ def test_offline_storyboards(root: Path):
             "Use female voice and add जय श्री राम। at the end",
         )
         assert revised["voice"] == "hi-IN-SwaraNeural", f"Voice not revised: {revised['voice']}"
-        assert any("जय श्री राम" in ln["text"] for ln in revised["lines"]), "Revised ending missing"
+        assert revised["lines"][-1]["text"] == "जय श्री राम।", f"Directive leaked into narration: {revised['lines'][-1]}"
         print("[OK] Offline revision logic verified cleanly.", flush=True)
 
 

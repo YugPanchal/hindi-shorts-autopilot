@@ -202,6 +202,7 @@
       <label for="revInput">Want Changes? (Optional)</label>
       <textarea id="revInput" style="min-height:68px;" placeholder="e.g. Use female voice, slower speed, or add Jai Shri Ram at the end..."></textarea>
       <button id="revMicBtn" class="btn-mic" type="button" style="padding:10px;font-size:14px;">Speak Changes</button>
+      <div id="revMicStatus" class="hint"></div>
       <button id="reviseBtn" class="btn-revise" type="button">Apply Changes &amp; Remake</button>
     </div>
 
@@ -255,6 +256,7 @@
       dlBtn: document.getElementById('dlBtn'),
       revInput: document.getElementById('revInput'),
       revMicBtn: document.getElementById('revMicBtn'),
+      revMicStatus: document.getElementById('revMicStatus'),
       reviseBtn: document.getElementById('reviseBtn'),
       approveUploadBtn: document.getElementById('approveUploadBtn'),
       refreshBtn: document.getElementById('refreshBtn'),
@@ -348,6 +350,9 @@
       localStorage.setItem('hs_local', els.localUrl.value.trim());
     }
 
+    els.ghToken.oninput = () => localStorage.setItem('hs_tok', els.ghToken.value.trim());
+    els.ghRepo.oninput = () => localStorage.setItem('hs_repo', els.ghRepo.value.trim() || DEFAULT_REPO);
+
     els.saveCfgBtn.onclick = () => {
       persistAdminFields();
       els.setupCard.classList.add('hidden');
@@ -410,7 +415,7 @@
     }
 
     wireSpeech(els.micBtn, els.topicInput, els.micStatus, 'Type a story topic below or pick a quick preset:');
-    wireSpeech(els.revMicBtn, els.revInput, null, '');
+    wireSpeech(els.revMicBtn, els.revInput, els.revMicStatus, '');
 
     async function ghFetch(path, opts = {}) {
       const { repo, tok } = loadCfg();
@@ -565,13 +570,17 @@
     els.goBtn.onclick = () => dispatchJob('preview');
     els.reviseBtn.onclick = () => {
       const notes = els.revInput.value.trim();
-      if (!notes) { els.revInput.focus(); return; }
+      if (!notes) {
+        els.revMicStatus.textContent = 'Please type or speak the change you want first.';
+        els.revInput.focus();
+        return;
+      }
       dispatchJob('revise', { revision_notes: notes, prev_release_tag: latestPreviewTag });
     };
     els.approveUploadBtn.onclick = () => dispatchJob('upload', { prev_release_tag: latestPreviewTag });
 
     els.refreshBtn.onclick = pollStatus;
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=3').catch(() => {});
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js?v=4').catch(() => {});
     syncStyleCards(els.styleSelect.value);
     loadCfg();
     pollStatus();

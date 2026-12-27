@@ -158,10 +158,20 @@ def _apply_offline_revision(prev_script: dict, notes: str) -> dict:
         sc["rate"] = "+18%"
 
     lines = list(sc.get("lines") or [])
-    cleaned = notes.strip()
-    meta_only = any(k in nl or k in notes for k in ("आवाज", "आवाज़", "voice", "धीम", "तेज", "तेज़", "slow", "fast")) and len(cleaned.split()) <= 5
-    if cleaned and not meta_only:
-        add_parts = [s.strip() for s in re.split(r"(?<=[।.?!])\s+|\n+", cleaned) if s.strip()]
+    # Strip English/Hindi directive prefixes so only actual spoken phrases remain
+    spoken_req = re.sub(
+        r"(?i)\b(?:use\s+(?:female|male|swara|madhur)\s+voice|make\s+it\s+(?:slower|faster)|at\s+the\s+(?:end|beginning|start)|(?:and\s+)?add)\b",
+        " ",
+        notes,
+    )
+    spoken_req = re.sub(
+        r"(?:आवा[जज़]\s*(?:लड़की|महिला|लड़का|पुरुष)\s*की\s*(?:रखें|करें)|अंत\s*में|आखिर\s*में|शुरू\s*में|जोड़ें|लगाएं)",
+        " ",
+        spoken_req,
+    )
+    spoken_req = re.sub(r"^\s*(?:और|तथा)\s+", " ", re.sub(r"\s+", " ", spoken_req)).strip(" ,:.-")
+    if spoken_req:
+        add_parts = [s.strip() for s in re.split(r"(?<=[।.?!])\s+|\n+", spoken_req) if s.strip()]
         new_objs = [{"text": p, "caps": _auto_caps(p)} for p in add_parts]
         if any(k in nl or k in notes for k in ("शुरू", "start", "पहल", "opening", "intro")):
             lines = new_objs + lines
