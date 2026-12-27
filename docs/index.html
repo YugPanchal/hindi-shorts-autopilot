@@ -111,7 +111,10 @@
       <label for="ghRepo">GitHub Repository (owner/repo)</label>
       <input id="ghRepo" placeholder="YugPanchal/hindi-shorts-autopilot" />
       <label for="ghToken" style="margin-top:12px;">GitHub Token (Actions Read/Write)</label>
-      <input id="ghToken" type="password" placeholder="github_pat_..." />
+      <input id="ghToken" type="password" placeholder="ghp_... or github_pat_..." />
+      <div class="hint">
+        Need a token? <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&amp;description=StoryStudio" target="_blank" rel="noopener" style="color:var(--gold);">Create 1-click GitHub Token</a> (or for Fine-Grained PAT: select <b>Only select repositories → hindi-shorts-autopilot</b> + <b>Actions: Read &amp; write</b>).
+      </div>
     </div>
     <div id="localCfg" class="hidden" style="margin-top:10px;">
       <label for="localUrl">Local Server URL (Termux or PC)</label>
@@ -422,7 +425,15 @@
       const headers = { Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', ...(opts.headers || {}) };
       if (tok) headers.Authorization = `Bearer ${tok}`;
       const r = await fetch(`https://api.github.com/repos/${repo}${path}`, { ...opts, headers });
-      if (!r.ok) throw new Error(`GitHub API ${r.status}: ${await r.text()}`);
+      if (!r.ok) {
+        const body = await r.text();
+        if (r.status === 403 && body.includes('Resource not accessible')) {
+          els.setupCard.classList.remove('hidden');
+          els.ghToken.focus();
+          throw new Error('Token permission missing (403). Use the 1-click Token link in Setup above, or grant your Fine-Grained PAT access to hindi-shorts-autopilot with Actions: Read and write.');
+        }
+        throw new Error(`GitHub API ${r.status}: ${body}`);
+      }
       return r.status === 204 ? null : r;
     }
 
