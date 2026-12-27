@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from pydantic import BaseModel, Field
 
@@ -196,8 +197,12 @@ def _render_offline_from_script(project_dir: Path, script_obj: dict, seo_meta: d
     if not ok_vo:
         raise RuntimeError(f"voice_hi.py failed:\n{vo_out}")
     print(vo_out, flush=True)
+    _write_offline_shots_and_check(project_dir, len(script_obj["lines"]), style)
+    return seo_meta
 
-    n = len(script_obj["lines"])
+
+def _write_offline_shots_and_check(project_dir: Path, n: int, style: str):
+    """Write animated template src/shots.js for `n` synced lines and verify via capture.mjs check."""
     if style == "inside-out-hindi":
         shots_js = f"""// Smart Hindi Storyboard (Inside Out 2D)
 import {{ ctx, C, W, H, clamp, lerp, seg, eo, eio, eob, fillAll, circle, bigText }} from './core/lib.js';
@@ -350,11 +355,10 @@ export function buildShots(E) {{
     if not ok_chk or "CHECK OK" not in chk_out:
         raise RuntimeError(f"Offline storyboard failed capture.mjs check:\n{chk_out}")
     print("[STORYBOARD] Offline Hindi storyboard verified CHECK OK", flush=True)
-    return seo_meta
 
 
 def _call_llm_text(prompt: str, model_id: str, json_schema: dict | None = None) -> str:
-    """Call Gemini (google-genai) or OpenAI-compatible API depending on configured secrets."""
+    """Call Gemini (with transient 503/429 retry + fallback models) or OpenAI-compatible API."""
     gem_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     if gem_key:
         from google import genai
@@ -366,8 +370,22 @@ def _call_llm_text(prompt: str, model_id: str, json_schema: dict | None = None) 
             if json_schema
             else None
         )
-        resp = client.models.generate_content(model=model_id, contents=prompt, config=cfg)
-        return resp.text
+        models = list(dict.fromkeys([model_id, "gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.6-flash"]))
+        last_err = None
+        for mdl in models:
+            for attempt in range(2):
+                try:
+                    resp = client.models.generate_content(model=mdl, contents=prompt, config=cfg)
+                    return resp.text
+                except Exception as exc:
+                    last_err = exc
+                    msg = str(exc).upper()
+                    if any(code in msg for code in ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED", "TIMEOUT")):
+                        print(f"[AI] {mdl} busy (attempt {attempt + 1}), retrying/switching...", flush=True)
+                        time.sleep(3 * (attempt + 1))
+                        continue
+                    break
+        raise RuntimeError(f"Gemini unavailable across {models}: {last_err}")
 
     oai_key = os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY") or os.environ.get("GROQ_API_KEY")
     if oai_key:
@@ -470,9 +488,22 @@ STRICT RULES:
 4. Keep sentences flowing smoothly across cuts (only put `।` or `?` or `!` at sentence ends, use commas inside multi-line sentences).
 """
 
-    print(f"[AI 1/2] Generating Hindi story script...", flush=True)
-    raw_json = _call_llm_text(prompt_story, model_id, json_schema=StoryPlan.model_json_schema())
-    plan = StoryPlan.model_validate_json(raw_json)
+    print("[AI 1/2] Generating Hindi story script...", flush=True)
+    try:
+        raw_json = _call_llm_text(prompt_story, model_id, json_schema=StoryPlan.model_json_schema())
+        plan = StoryPlan.model_validate_json(raw_json)
+    except Exception as exc:
+        print(f"[WARN] AI script step failed ({exc}); using offline Hindi storyboard fallback.", flush=True)
+        if prev_script_path and prev_script_path.exists():
+            revised = _apply_offline_revision(json.loads(prev_script_path.read_text(encoding="utf-8")), revision_notes or topic)
+            title = revised.get("title") or topic[:60]
+            seo_meta = {
+                "title": f"{title} #Shorts"[:95],
+                "description": f"{title}\n\n#HindiStories #Shorts #MoralStories",
+                "tags": ["HindiStories", "MoralStory", "Shorts", "IndianHistory"],
+            }
+            return _render_offline_from_script(project_dir, revised, seo_meta, style)
+        return build_offline_storyboard(project_dir, topic, raw_story, style, voice)
 
     script_obj = {
         "title": plan.title,
@@ -530,23 +561,27 @@ STRICT REQUIREMENTS FOR `src/shots.js`:
 """
 
     print("[AI 2/2] Writing src/shots.js...", flush=True)
-    shots_code = extract_js(_call_llm_text(prompt_shots, model_id))
-    (project_dir / "src/shots.js").write_text(shots_code, encoding="utf-8")
-
-    for attempt in range(4):
-        ok_chk, chk_out = run_checked(["node", "tools/capture.mjs", "check"], project_dir)
-        if ok_chk and "CHECK OK" in chk_out:
-            print(f"[CHECK] capture.mjs CHECK OK (attempt {attempt + 1})", flush=True)
-            return seo_meta
-        print(f"[CHECK] Attempt {attempt + 1} failed, repairing via AI...\n{chk_out[:800]}", flush=True)
-        if attempt == 3:
-            raise RuntimeError(f"shots.js failed capture.mjs check after retries:\n{chk_out}")
-        fix_prompt = (
-            f"Your previous `src/shots.js` failed `node tools/capture.mjs check` with:\n{chk_out[:2500]}\n\n"
-            f"Fix ONLY the bug(s) in `src/shots.js` (checking `data/words.txt` for any Wd mismatch) and output the full corrected `src/shots.js`:\n"
-            f"```js\n{shots_code}\n```"
-        )
-        shots_code = extract_js(_call_llm_text(fix_prompt, model_id))
+    try:
+        shots_code = extract_js(_call_llm_text(prompt_shots, model_id))
         (project_dir / "src/shots.js").write_text(shots_code, encoding="utf-8")
+
+        for attempt in range(4):
+            ok_chk, chk_out = run_checked(["node", "tools/capture.mjs", "check"], project_dir)
+            if ok_chk and "CHECK OK" in chk_out:
+                print(f"[CHECK] capture.mjs CHECK OK (attempt {attempt + 1})", flush=True)
+                return seo_meta
+            print(f"[CHECK] Attempt {attempt + 1} failed, repairing via AI...\n{chk_out[:800]}", flush=True)
+            if attempt == 3:
+                raise RuntimeError(f"shots.js failed capture.mjs check after retries:\n{chk_out}")
+            fix_prompt = (
+                f"Your previous `src/shots.js` failed `node tools/capture.mjs check` with:\n{chk_out[:2500]}\n\n"
+                f"Fix ONLY the bug(s) in `src/shots.js` (checking `data/words.txt` for any Wd mismatch) and output the full corrected `src/shots.js`:\n"
+                f"```js\n{shots_code}\n```"
+            )
+            shots_code = extract_js(_call_llm_text(fix_prompt, model_id))
+            (project_dir / "src/shots.js").write_text(shots_code, encoding="utf-8")
+    except Exception as exc:
+        print(f"[WARN] AI shots step failed ({exc}); rendering with adaptive template shots.", flush=True)
+        _write_offline_shots_and_check(project_dir, len(script_obj["lines"]), style)
 
     return seo_meta
