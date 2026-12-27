@@ -1,11 +1,17 @@
 self.addEventListener('install', (e) => {
   self.skipWaiting();
 });
+
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim());
+  e.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  );
 });
+
 self.addEventListener('fetch', (e) => {
-  // Always let GitHub API requests go straight to network
-  if (e.request.url.includes('api.github.com')) return;
+  const url = e.request.url;
+  if (e.request.mode === 'navigate' || url.includes('github.com') || url.includes('githubusercontent.com')) {
+    return;
+  }
   e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
 });

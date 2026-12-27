@@ -140,6 +140,46 @@ def build_offline_storyboard(
         "description": f"{title}\n\n#HindiStories #Shorts #MoralStories",
         "tags": ["HindiStories", "MoralStory", "Shorts", "IndianHistory"],
     }
+    return _render_offline_from_script(project_dir, script_obj, seo_meta, style)
+
+
+def _apply_offline_revision(prev_script: dict, notes: str) -> dict:
+    """Deterministically apply requested Hindi/English changes to an existing script.json without LLM calls."""
+    sc = json.loads(json.dumps(prev_script, ensure_ascii=False))
+    nl = notes.lower()
+    if any(k in nl or k in notes for k in ("female", "swara", "लड़की", "महिला", "औरत", "स्वर")):
+        sc["voice"] = "hi-IN-SwaraNeural"
+    elif any(k in nl or k in notes for k in ("male", "madhur", "लड़का", "पुरुष", "मर्द", "मधुर")):
+        sc["voice"] = "hi-IN-MadhurNeural"
+
+    if any(k in nl or k in notes for k in ("slow", "धीरे", "धीमी", "धीमे")):
+        sc["rate"] = "+2%"
+    elif any(k in nl or k in notes for k in ("fast", "तेज", "तेज़")):
+        sc["rate"] = "+18%"
+
+    lines = list(sc.get("lines") or [])
+    cleaned = notes.strip()
+    meta_only = any(k in nl or k in notes for k in ("आवाज", "आवाज़", "voice", "धीम", "तेज", "तेज़", "slow", "fast")) and len(cleaned.split()) <= 5
+    if cleaned and not meta_only:
+        add_parts = [s.strip() for s in re.split(r"(?<=[।.?!])\s+|\n+", cleaned) if s.strip()]
+        new_objs = [{"text": p, "caps": _auto_caps(p)} for p in add_parts]
+        if any(k in nl or k in notes for k in ("शुरू", "start", "पहल", "opening", "intro")):
+            lines = new_objs + lines
+        elif any(k in nl or k in notes for k in ("अंत", "आखिर", "आख़िर", "end", "last", "ending")) and len(lines) >= 2:
+            lines = lines[:-1] + new_objs
+        elif len(lines) >= 2:
+            lines = lines[:-1] + new_objs + [lines[-1]]
+        else:
+            lines.extend(new_objs)
+    if lines:
+        lines[-1]["gap"] = 0.25
+    sc["lines"] = lines
+    return sc
+
+
+def _render_offline_from_script(project_dir: Path, script_obj: dict, seo_meta: dict, style: str) -> dict:
+    """Write script.json + youtube_meta.json, synthesize voice, and generate checked offline src/shots.js."""
+    (project_dir / "script.json").write_text(json.dumps(script_obj, ensure_ascii=False, indent=2), encoding="utf-8")
     (project_dir / "youtube_meta.json").write_text(json.dumps(seo_meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
     ok_vo, vo_out = run_checked([sys.executable, "tools/voice_hi.py", "."], project_dir)
@@ -147,7 +187,7 @@ def build_offline_storyboard(
         raise RuntimeError(f"voice_hi.py failed:\n{vo_out}")
     print(vo_out, flush=True)
 
-    n = len(lines_obj)
+    n = len(script_obj["lines"])
     if style == "inside-out-hindi":
         shots_js = f"""// Smart Hindi Storyboard (Inside Out 2D)
 import {{ ctx, C, W, H, clamp, lerp, seg, eo, eio, eob, fillAll, circle, bigText }} from './core/lib.js';
@@ -359,10 +399,24 @@ def generate_story_and_shots(
     voice: str,
     model_id: str,
     raw_story: str = "",
+    prev_script_path: Path | None = None,
+    revision_notes: str = "",
 ):
-    """Generate script.json -> voice timings -> src/shots.js (uses AI or offline storyboard fallback)."""
+    """Generate or revise script.json -> voice timings -> src/shots.js (uses AI or offline storyboard fallback)."""
     has_ai_key = any(os.environ.get(k) for k in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "LLM_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY"))
-    if raw_story.strip() or not has_ai_key:
+
+    if prev_script_path and prev_script_path.exists():
+        prev_script = json.loads(prev_script_path.read_text(encoding="utf-8"))
+        if not has_ai_key:
+            revised = _apply_offline_revision(prev_script, revision_notes or topic)
+            title = revised.get("title") or topic[:60]
+            seo_meta = {
+                "title": f"{title} #Shorts"[:95],
+                "description": f"{title}\n\n#HindiStories #Shorts #MoralStories",
+                "tags": ["HindiStories", "MoralStory", "Shorts", "IndianHistory"],
+            }
+            return _render_offline_from_script(project_dir, revised, seo_meta, style)
+    elif raw_story.strip() or not has_ai_key:
         if not has_ai_key and not raw_story.strip():
             print("[INFO] No LLM key set; building offline Hindi storyboard directly from prompt.", flush=True)
         return build_offline_storyboard(project_dir, topic, raw_story, style, voice)
@@ -373,7 +427,21 @@ def generate_story_and_shots(
     default_music = "bounce" if style == "tall-tale-hindi" else "bed"
     rate = "+12%" if style == "tall-tale-hindi" else "+10%"
 
-    prompt_story = f"""You are a viral Hindi YouTube Shorts writer & director creating a video in style `{style}`.
+    if prev_script_path and prev_script_path.exists():
+        prev_json = prev_script_path.read_text(encoding="utf-8")
+        prompt_story = f"""You are revising an existing viral Hindi YouTube Shorts script in style `{style}`.
+
+EXISTING `script.json`:
+{prev_json}
+
+REQUESTED CHANGES FROM USER:
+{revision_notes or topic}
+
+Keep the parts the user liked intact and cleanly apply EVERY requested change (story lines, tone, voice, opening/ending, or Hindi wording).
+Follow all Devanagari narration rules (spell numbers as words in `"text"`, crisp `|` chunks with `*word` in `"caps"`).
+"""
+    else:
+        prompt_story = f"""You are a viral Hindi YouTube Shorts writer & director creating a video in style `{style}`.
 
 TOPIC: {topic}
 TARGET SPOKEN WORDS: ~{target_words} Hindi words across ~{target_lines} lines (target duration ~{duration_sec} seconds).

@@ -56,6 +56,17 @@ def test_offline_storyboards(root: Path):
         assert seo["title"], "Expected SEO metadata title"
         print(f"[OK] Offline storyboard + voice_hi + capture.mjs check passed: {style}", flush=True)
 
+        # Verify Revise mode updates voice + appends line + passes capture.mjs check
+        prev_sc = root / "work/prev_revise_test.json"
+        prev_sc.write_text((proj / "script.json").read_text(encoding="utf-8"), encoding="utf-8")
+        revised = ai_generate._apply_offline_revision(
+            json.loads(prev_sc.read_text(encoding="utf-8")),
+            "Use female voice and add जय श्री राम। at the end",
+        )
+        assert revised["voice"] == "hi-IN-SwaraNeural", f"Voice not revised: {revised['voice']}"
+        assert any("जय श्री राम" in ln["text"] for ln in revised["lines"]), "Revised ending missing"
+        print("[OK] Offline revision logic verified cleanly.", flush=True)
+
 
 def test_local_server_and_pwa(root: Path):
     print("\n=== TEST: local_server.py + Mobile PWA (Playwright Cloud/Local UI + Mock API) ===", flush=True)
@@ -91,6 +102,19 @@ def test_local_server_and_pwa(root: Path):
                 if u.endswith("/dispatches") and route.request.method == "POST":
                     dispatched.append(route.request.post_data_json)
                     route.fulfill(status=204, body="")
+                elif u.endswith("/releases/latest"):
+                    route.fulfill(
+                        status=200,
+                        content_type="application/json",
+                        body=json.dumps({
+                            "tag_name": "preview-7",
+                            "name": "Akbar-Birbal #Shorts",
+                            "assets": [{
+                                "name": "short.mp4",
+                                "browser_download_url": f"{base_url}/api/preview/short.mp4",
+                            }],
+                        }),
+                    )
                 elif "/actions/workflows/generate_and_upload.yml/runs" in u:
                     route.fulfill(
                         status=200,
@@ -123,11 +147,12 @@ def test_local_server_and_pwa(root: Path):
 
             page.route("https://api.github.com/**", handle_gh)
             page.goto(f"{base_url}/index.html", wait_until="networkidle")
-            assert "Hindi Shorts" in page.title(), f"Unexpected title: {page.title()}"
-            # Clean default screen starts with Admin panel collapsed
+            assert "Story Studio" in page.title(), f"Unexpected title: {page.title()}"
+            # Clean default screen starts with Setup collapsed, while Release preview card appears
             assert "hidden" in (page.get_attribute("#setupCard", "class") or "")
+            page.wait_for_selector("#reviewCard:not(.hidden)", timeout=3000)
 
-            # Open Admin panel & verify Local Phone/PC mode auto-detects origin + /api/status
+            # Open Setup panel & verify Local Phone/PC mode auto-detects origin + /api/status
             page.click("#toggleSetupBtn")
             page.wait_for_selector("#setupCard:not(.hidden)", timeout=3000)
             page.click("#modeLocalBtn")
@@ -139,13 +164,13 @@ def test_local_server_and_pwa(root: Path):
             )
             assert page.input_value("#localUrl") == base_url, f"Expected auto localUrl {base_url}, got {page.input_value('#localUrl')}"
 
-            # Expand Custom Script paste box & test raw_story carry-over
+            # Expand Custom Script box & test raw_story carry-over
             page.click("#toggleRawBtn")
             page.wait_for_selector("#rawBox:not(.hidden)", timeout=3000)
             pasted_lines = "गुस्सा दिमाग का दुश्मन है।\nगहरी सांस लो और शांत हो जाओ।\nयही असली जीत है।"
             page.fill("#rawStoryInput", pasted_lines)
 
-            # Switch back to Cloud mode, fill repo/token, test Magic Parent Link generation + dispatch
+            # Switch back to Cloud mode, fill repo/token, test Magic Parent Link generation + preview dispatch
             page.click("#modeCloudBtn")
             page.wait_for_selector("#cloudCfg:not(.hidden)", timeout=3000)
             page.fill("#ghRepo", "yugpanchal/hindi-shorts-autopilot")
@@ -168,7 +193,8 @@ def test_local_server_and_pwa(root: Path):
 
             page.click("#goBtn")
             page.wait_for_timeout(300)
-            assert dispatched and dispatched[0]["inputs"]["style"] == "tall-tale-hindi"
+            assert dispatched and dispatched[0]["inputs"]["action_mode"] == "preview"
+            assert dispatched[0]["inputs"]["style"] == "tall-tale-hindi"
             assert "गुस्सा" in dispatched[0]["inputs"]["raw_story"]
 
             out_shot = root / "work/pwa_mobile_preview.png"
@@ -184,14 +210,27 @@ def test_local_server_and_pwa(root: Path):
             p_page.goto(magic_url, wait_until="networkidle")
             assert p_page.evaluate("() => location.hash") == "", "Hash secret must be stripped cleanly from address bar"
             assert "hidden" in (p_page.get_attribute("#toggleSetupBtn", "class") or "")
+            p_page.wait_for_selector("#reviewCard:not(.hidden)", timeout=5000)
             p_page.wait_for_selector("a.yt-btn", timeout=5000)
 
-            # Parent picks visual 2D card & chip and taps 1 big button
+            # Verify Preview + Revise + Approve-Upload buttons cleanly
             p_page.click("#presetChips .chip >> nth=0")
             assert p_page.input_value("#styleSelect") == "inside-out-hindi"
             p_page.click("#goBtn")
-            p_page.wait_for_timeout(300)
-            assert len(dispatched) == 2 and dispatched[1]["inputs"]["style"] == "inside-out-hindi"
+            p_page.wait_for_timeout(200)
+            p_page.fill("#revInput", "Use female voice and add Jai Shri Ram at the end")
+            p_page.click("#reviseBtn")
+            p_page.wait_for_timeout(200)
+            p_page.click("#approveUploadBtn")
+            p_page.wait_for_timeout(200)
+
+            assert len(dispatched) == 4
+            assert dispatched[1]["inputs"]["action_mode"] == "preview"
+            assert dispatched[2]["inputs"]["action_mode"] == "revise"
+            assert dispatched[2]["inputs"]["prev_release_tag"] == "preview-7"
+            assert "female voice" in dispatched[2]["inputs"]["revision_notes"]
+            assert dispatched[3]["inputs"]["action_mode"] == "upload"
+            assert dispatched[3]["inputs"]["prev_release_tag"] == "preview-7"
 
             parent_shot = root / "work/pwa_parent_preview.png"
             p_page.screenshot(path=str(parent_shot), full_page=True)

@@ -27,17 +27,28 @@ LOCK = threading.Lock()
 
 
 def worker_run(payload: dict):
+    mode = payload.get("action_mode", "preview")
+    prev_script_backup = ""
+    if mode == "revise" and (ROOT / "work/job/script.json").is_file():
+        prev_copy = ROOT / "work/prev_script.json"
+        prev_copy.parent.mkdir(parents=True, exist_ok=True)
+        prev_copy.write_text((ROOT / "work/job/script.json").read_text(encoding="utf-8"), encoding="utf-8")
+        prev_script_backup = str(prev_copy)
+
     cmd = [
         sys.executable,
         str(ROOT / "scripts/run_pipeline.py"),
         "--topic", payload.get("topic", "Hindi Story"),
         "--raw-story", payload.get("raw_story", ""),
+        "--action-mode", mode,
+        "--revision-notes", payload.get("revision_notes", ""),
+        "--prev-script", prev_script_backup,
         "--style", payload.get("style", "inside-out-hindi"),
         "--duration", str(payload.get("duration_sec", 65)),
         "--voice", payload.get("voice", "hi-IN-MadhurNeural"),
-        "--privacy", payload.get("privacy", "unlisted"),
+        "--privacy", payload.get("privacy", "public"),
     ]
-    if payload.get("skip_upload"):
+    if payload.get("skip_upload") or mode in ("preview", "revise"):
         cmd.append("--skip-upload")
     try:
         p = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")

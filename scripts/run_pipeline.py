@@ -34,6 +34,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--topic", required=True)
     ap.add_argument("--raw-story", default="", help="Optional pasted Hindi story paragraphs/lines (bypasses LLM limits)")
+    ap.add_argument("--action-mode", default="full", choices=("full", "preview", "revise", "upload"))
+    ap.add_argument("--prev-script", default="", help="Path to previous script.json when revising")
+    ap.add_argument("--revision-notes", default="", help="Requested changes when revising")
+    ap.add_argument("--approved-mp4", default="", help="Path to approved short.mp4 when action-mode=upload")
+    ap.add_argument("--approved-meta", default="", help="Path to approved youtube_meta.json when action-mode=upload")
     ap.add_argument("--style", default="inside-out-hindi", choices=("inside-out-hindi", "tall-tale-hindi"))
     ap.add_argument("--duration", type=int, default=65)
     ap.add_argument("--voice", default="hi-IN-MadhurNeural")
@@ -46,6 +51,22 @@ def main():
     root = Path(__file__).resolve().parent.parent
     skill_dir = root / "skill"
     job = root / "work/job"
+
+    if args.action_mode == "upload":
+        mp4 = Path(args.approved_mp4) if args.approved_mp4 else (job / "renders/short.mp4")
+        meta_p = Path(args.approved_meta) if args.approved_meta else (job / "youtube_meta.json")
+        seo_meta = json.loads(meta_p.read_text(encoding="utf-8"))
+        stats = verify_mp4(mp4)
+        yt_url = upload_via_youtube_api(mp4, seo_meta, args.privacy)
+        job.mkdir(parents=True, exist_ok=True)
+        (job / "youtube_url.txt").write_text(yt_url, encoding="utf-8")
+        summary = {"style": args.style, "topic": args.topic, "title": seo_meta["title"], "stats": stats, "youtube_url": yt_url}
+        (job / "run_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
+        return
+
+    if args.action_mode in ("preview", "revise"):
+        args.skip_upload = True
+
     if job.exists():
         shutil.rmtree(job)
     shutil.copytree(skill_dir / "styles" / args.style / "template", job)
@@ -75,6 +96,8 @@ def main():
             voice=args.voice,
             model_id=args.model,
             raw_story=args.raw_story,
+            prev_script_path=Path(args.prev_script) if args.prev_script else None,
+            revision_notes=args.revision_notes,
         )
 
     run(["node", "tools/capture.mjs", "cues"], job)

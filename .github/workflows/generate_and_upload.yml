@@ -6,7 +6,27 @@ on:
       topic:
         description: "Hindi Short Topic / Prompt (e.g. तेनालीराम और सोने की बिल्ली)"
         required: true
-        default: "तेनालीराम और लालची दरबारी — अक्ल बड़ी या पैसा?"
+        default: "अकबर-बीरबल: बिना छुए छोटी लकीर बड़ी कैसे हुई?"
+        type: string
+      action_mode:
+        description: "Workflow stage: preview (make & watch first), revise (edit preview), upload (post approved preview), or full"
+        required: true
+        default: "preview"
+        type: choice
+        options:
+          - preview
+          - revise
+          - upload
+          - full
+      revision_notes:
+        description: "Requested edits when action_mode is revise"
+        required: false
+        default: ""
+        type: string
+      prev_release_tag:
+        description: "GitHub Release tag of the preview MP4 to revise or upload (e.g. preview-1)"
+        required: false
+        default: ""
         type: string
       raw_story:
         description: "Optional pasted Hindi story lines (uses offline storyboard — 0 AI quota needed!)"
@@ -16,11 +36,11 @@ on:
       style:
         description: "Visual Style"
         required: true
-        default: "inside-out-hindi"
+        default: "tall-tale-hindi"
         type: choice
         options:
-          - inside-out-hindi
           - tall-tale-hindi
+          - inside-out-hindi
       duration_sec:
         description: "Target Duration (65 = Full Short >=60s, 35 = Quick Reel)"
         required: true
@@ -40,11 +60,11 @@ on:
       privacy:
         description: "YouTube Upload Privacy"
         required: true
-        default: "unlisted"
+        default: "public"
         type: choice
         options:
-          - unlisted
           - public
+          - unlisted
           - private
       skip_upload:
         description: "Dry run (render MP4 without uploading to YouTube)"
@@ -69,22 +89,42 @@ jobs:
           cache: pip
 
       - name: Setup Node.js 22
+        if: inputs.action_mode != 'upload'
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
       - name: Install dependencies (FFmpeg, Chrome fallback, Python packages)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || true
-          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
-            wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-            sudo apt-get install -y ./google-chrome-stable_current_amd64.deb
+          if [ "${{ inputs.action_mode }}" != "upload" ]; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || true
+            if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
+              wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+              sudo apt-get install -y ./google-chrome-stable_current_amd64.deb
+            fi
           fi
           pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Generate, render & upload Hindi Short
+      - name: Download previous preview files (for revise or upload)
+        if: inputs.action_mode == 'revise' || inputs.action_mode == 'upload'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p work/prev
+          TAG="${{ inputs.prev_release_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release list --limit 1 --json tagName --jq '.[0].tagName')
+          fi
+          echo "Using release tag: $TAG"
+          if [ "${{ inputs.action_mode }}" = "revise" ]; then
+            gh release download "$TAG" -p script.json -D work/prev
+          else
+            gh release download "$TAG" -p short.mp4 -p youtube_meta.json -D work/prev
+          fi
+
+      - name: Run requested stage (preview / revise / upload / full)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
@@ -97,39 +137,47 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           ZAPIER_WEBHOOK_URL: ${{ secrets.ZAPIER_WEBHOOK_URL }}
         run: |
-          FLAG_UPLOAD=""
+          EXTRA_ARGS=()
           if [ "${{ inputs.skip_upload }}" = "true" ]; then
-            FLAG_UPLOAD="--skip-upload"
+            EXTRA_ARGS+=(--skip-upload)
+          fi
+          if [ "${{ inputs.action_mode }}" = "revise" ]; then
+            EXTRA_ARGS+=(--prev-script work/prev/script.json)
+          elif [ "${{ inputs.action_mode }}" = "upload" ]; then
+            EXTRA_ARGS+=(--approved-mp4 work/prev/short.mp4 --approved-meta work/prev/youtube_meta.json)
           fi
           python scripts/run_pipeline.py \
             --topic "${{ inputs.topic }}" \
+            --action-mode "${{ inputs.action_mode }}" \
+            --revision-notes "${{ inputs.revision_notes }}" \
             --raw-story "${{ inputs.raw_story }}" \
             --style "${{ inputs.style }}" \
             --duration "${{ inputs.duration_sec }}" \
             --voice "${{ inputs.voice }}" \
             --privacy "${{ inputs.privacy }}" \
-            $FLAG_UPLOAD
+            "${EXTRA_ARGS[@]}"
 
       - name: Upload rendered Short MP4 & QA sheet artifacts
-        if: always()
+        if: always() && inputs.action_mode != 'upload'
         uses: actions/upload-artifact@v4
         with:
           name: hindi-short-output
           path: |
             work/job/renders/short.mp4
             work/job/review/all.jpg
+            work/job/script.json
             work/job/youtube_meta.json
             work/job/run_summary.json
           retention-days: 14
 
-      - name: Publish direct MP4 Release link (playable without GitHub login)
-        if: success() && inputs.skip_upload != true
+      - name: Publish preview Release (in-app video preview + ready for revise/upload)
+        if: success() && inputs.action_mode != 'upload'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -f work/job/renders/short.mp4 ]; then
-            TAG="short-${{ github.run_number }}"
+            TAG="preview-${{ github.run_number }}"
             TITLE=$(python -c "import json; print(json.load(open('work/job/youtube_meta.json', encoding='utf-8'))['title'])")
             DESC=$(python -c "import json; print(json.load(open('work/job/youtube_meta.json', encoding='utf-8'))['description'])")
-            gh release create "$TAG" work/job/renders/short.mp4 --title "$TITLE" --notes "$DESC"
+            gh release create "$TAG" work/job/renders/short.mp4 work/job/script.json work/job/youtube_meta.json --title "$TITLE" --notes "$DESC"
           fi
