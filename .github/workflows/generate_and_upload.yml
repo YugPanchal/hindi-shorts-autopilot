@@ -170,7 +170,7 @@ jobs:
             work/job/run_summary.json
           retention-days: 14
 
-      - name: Publish preview Release (in-app video preview + ready for revise/upload)
+      - name: Publish preview Release (prerelease for in-app preview & revise)
         if: success() && inputs.action_mode != 'upload'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -179,5 +179,17 @@ jobs:
             TAG="preview-${{ github.run_number }}"
             TITLE=$(python -c "import json; print(json.load(open('work/job/youtube_meta.json', encoding='utf-8'))['title'])")
             DESC=$(python -c "import json; print(json.load(open('work/job/youtube_meta.json', encoding='utf-8'))['description'])")
-            gh release create "$TAG" work/job/renders/short.mp4 work/job/script.json work/job/youtube_meta.json --title "$TITLE" --notes "$DESC"
+            gh release create "$TAG" work/job/renders/short.mp4 work/job/script.json work/job/youtube_meta.json --prerelease --title "$TITLE" --notes "$DESC"
+          fi
+
+      - name: Publish approved Release (Zapier YouTube trigger when YT secrets unset)
+        if: success() && inputs.action_mode == 'upload' && inputs.skip_upload != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f work/prev/short.mp4 ] && [ ! -s work/job/youtube_url.txt ]; then
+            TAG="yt-${{ github.run_number }}"
+            TITLE=$(python -c "import json; print(json.load(open('work/prev/youtube_meta.json', encoding='utf-8'))['title'])")
+            DESC=$(python -c "import json; print(json.load(open('work/prev/youtube_meta.json', encoding='utf-8'))['description'])")
+            gh release create "$TAG" work/prev/short.mp4 work/prev/youtube_meta.json --title "$TITLE" --notes "$DESC"
           fi

@@ -426,10 +426,11 @@
       return r.status === 204 ? null : r;
     }
 
-    async function loadLatestReleasePreview(repoOverride) {
+    async function loadLatestReleasePreview() {
       try {
-        const rel = await (await ghFetch('/releases/latest')).json();
-        const mp4 = (rel.assets || []).find((a) => a.name.endsWith('.mp4'));
+        const rels = await (await ghFetch('/releases?per_page=1')).json();
+        const rel = Array.isArray(rels) ? rels[0] : null;
+        const mp4 = (rel?.assets || []).find((a) => a.name.endsWith('.mp4'));
         if (mp4) {
           latestPreviewTag = rel.tag_name || '';
           setPreviewVideo(mp4.browser_download_url, `Latest Preview (${latestPreviewTag}): ${rel.name || 'short.mp4'}`);

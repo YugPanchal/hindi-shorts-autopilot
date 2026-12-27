@@ -57,7 +57,11 @@ def main():
         meta_p = Path(args.approved_meta) if args.approved_meta else (job / "youtube_meta.json")
         seo_meta = json.loads(meta_p.read_text(encoding="utf-8"))
         stats = verify_mp4(mp4)
-        yt_url = upload_via_youtube_api(mp4, seo_meta, args.privacy)
+        yt_url = ""
+        if not args.skip_upload and os.environ.get("YT_REFRESH_TOKEN"):
+            yt_url = upload_via_youtube_api(mp4, seo_meta, args.privacy)
+        else:
+            print("[INFO] YT_REFRESH_TOKEN not set; handing off approved release for Zapier YouTube upload.", flush=True)
         job.mkdir(parents=True, exist_ok=True)
         (job / "youtube_url.txt").write_text(yt_url, encoding="utf-8")
         summary = {"style": args.style, "topic": args.topic, "title": seo_meta["title"], "stats": stats, "youtube_url": yt_url}

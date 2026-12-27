@@ -102,18 +102,18 @@ def test_local_server_and_pwa(root: Path):
                 if u.endswith("/dispatches") and route.request.method == "POST":
                     dispatched.append(route.request.post_data_json)
                     route.fulfill(status=204, body="")
-                elif u.endswith("/releases/latest"):
+                elif "/releases?per_page=1" in u:
                     route.fulfill(
                         status=200,
                         content_type="application/json",
-                        body=json.dumps({
+                        body=json.dumps([{
                             "tag_name": "preview-7",
                             "name": "Akbar-Birbal #Shorts",
                             "assets": [{
                                 "name": "short.mp4",
                                 "browser_download_url": f"{base_url}/api/preview/short.mp4",
                             }],
-                        }),
+                        }]),
                     )
                 elif "/actions/workflows/generate_and_upload.yml/runs" in u:
                     route.fulfill(
