@@ -1,0 +1,10 @@
+work/
+__pycache__/
+*.pyc
+*.mp4
+*.wav
+*.jpg
+*.png
+!skill/**/*.jpg
+client_secrets.json
+.env

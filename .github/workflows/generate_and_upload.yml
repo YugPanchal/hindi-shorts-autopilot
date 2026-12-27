@@ -1,0 +1,110 @@
+name: Generate & Upload Hindi Short
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Hindi Short Topic / Prompt (e.g. तेनालीराम और सोने की बिल्ली)"
+        required: true
+        default: "तेनालीराम और लालची दरबारी — अक्ल बड़ी या पैसा?"
+        type: string
+      style:
+        description: "Visual Style"
+        required: true
+        default: "inside-out-hindi"
+        type: choice
+        options:
+          - inside-out-hindi
+          - tall-tale-hindi
+      duration_sec:
+        description: "Target Duration (65 = Full Short >=60s, 35 = Quick Reel)"
+        required: true
+        default: "65"
+        type: choice
+        options:
+          - "65"
+          - "35"
+      voice:
+        description: "Hindi Narrator Voice"
+        required: true
+        default: "hi-IN-MadhurNeural"
+        type: choice
+        options:
+          - hi-IN-MadhurNeural
+          - hi-IN-SwaraNeural
+      privacy:
+        description: "YouTube Upload Privacy"
+        required: true
+        default: "unlisted"
+        type: choice
+        options:
+          - unlisted
+          - public
+          - private
+      skip_upload:
+        description: "Dry run (render MP4 without uploading to YouTube)"
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  build_and_upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies (FFmpeg, Chrome fallback, Python packages)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 || true
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1; then
+            wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get install -y ./google-chrome-stable_current_amd64.deb
+          fi
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Generate, render & upload Hindi Short
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          ZAPIER_WEBHOOK_URL: ${{ secrets.ZAPIER_WEBHOOK_URL }}
+        run: |
+          FLAG_UPLOAD=""
+          if [ "${{ inputs.skip_upload }}" = "true" ]; then
+            FLAG_UPLOAD="--skip-upload"
+          fi
+          python scripts/run_pipeline.py \
+            --topic "${{ inputs.topic }}" \
+            --style "${{ inputs.style }}" \
+            --duration "${{ inputs.duration_sec }}" \
+            --voice "${{ inputs.voice }}" \
+            --privacy "${{ inputs.privacy }}" \
+            $FLAG_UPLOAD
+
+      - name: Upload rendered Short MP4 & QA sheet artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hindi-short-output
+          path: |
+            work/job/renders/short.mp4
+            work/job/review/all.jpg
+            work/job/youtube_meta.json
+            work/job/run_summary.json
+          retention-days: 14

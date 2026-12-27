@@ -1,0 +1,23 @@
+READ SKILL.md INSIDE THE ATTACHED/LOCAL `hindi-story-shorts` SKILL FOLDER COMPLETELY BEFORE WRITING ANY CODE.
+
+Here is my exact requirement so I don't have to explain anything twice:
+
+1. CHOOSE ONE OF THE TWO BUILT-IN HINDI STYLES (or ask/pick the best fit):
+   - **Tall Tale 3D (`styles/tall-tale-hindi/`)**: Expressive 2D cartoon characters (royal/village turbans, beards, tilaks, 12 expressions, held props) inside colorful 3D Three.js worlds. Best for historical tales, Akbar-Birbal, Tenali Rama, karma parables, or village folk stories.
+   - **Inside Out 2D (`styles/inside-out-hindi/`)**: Crisp flat 2D vector explainer with Gita/spiritual symbols, cyan X-ray cutaways, brain/heart/organ close-ups, stopwatches, and bold yellow+white captions. Best for Bhagavad Gita / ancient wisdom + science/psychology or myth-busting explainers.
+
+2. OUTPUT SPECIFICATION:
+   - **Topic & Language:** Engaging Hindi story/explainer (100% pure Devanagari script + natural conversational Hindi, NO cringe greetings like "नमस्कार दोस्तों", start immediately on a 0–3s hook).
+   - **Topic to make right now:** <WRITE YOUR TOPIC HERE, e.g., "तेनालीराम और सोने की बिल्ली" OR "महाभारत में अर्जुन का डर कैसे दूर हुआ — दिमाग़ का विज्ञान">
+   - **Style to use:** <tall-tale-hindi OR inside-out-hindi>
+   - **Target Duration:** Minimum **60 seconds** (`>= 60.0 s`, ~170–205 spoken Hindi words in 18–24 cuts) for a full YouTube Short, OR ~30–40 s (~90–110 words) if I ask for a quick short sample.
+   - **Resolution:** `1080×1920` (9:16 vertical MP4, H.264 `yuv420p` + AAC `48 kHz` stereo).
+
+3. HOW TO BUILD IT WITHOUT ERRORS:
+   - Copy the selected style's `styles/<style>/template/` folder into a fresh project directory (never overwrite the skill folder itself).
+   - Keep all bundled fonts (`NotoSansDevanagari-ExtraBold.ttf`, `NotoSansDevanagari-Bold.ttf`), tools (`tools/voice_hi.py`, `tools/mix.py`, `tools/capture.mjs`), and `vendor/` Three.js files.
+   - Write spoken Hindi numbers as words inside `script.json` `"text"` (e.g. "एक सौ तीस", "छह") while using crisp digits in `"caps"` ("130+", "6 सेकंड").
+   - Run `python tools/voice_hi.py .` (free Microsoft Neural Hindi voice `hi-IN-MadhurNeural` + exact WordBoundary sync) and confirm target duration before building `src/shots.js`.
+   - Write `src/shots.js` keeping `ctx.letterSpacing = '0px'` for all Hindi text, placing characters safely inside narrow 9:16 framing (`x = ±0.48` for two-shots), curling prop arms inward (`[70, 130]`) so props don't clip, and positioning every scene actor cleanly inside every shot.
+   - Run mandatory QA: `node tools/capture.mjs check`, `node tools/capture.mjs cues`, `python tools/mix.py .`, and `node tools/capture.mjs sheet review/all.jpg 1.5 6`. Visually inspect `review/all.jpg` to fix any collisions/clipping BEFORE rendering the final MP4 (`FPS=24 node tools/capture.mjs video renders/final.mp4` for Tall Tale 3D, or `30 fps` for Inside Out).
+   - Verify the final `.mp4` with `ffprobe` and decode a verification frame cleanly.
