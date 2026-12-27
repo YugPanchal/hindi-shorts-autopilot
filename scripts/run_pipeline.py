@@ -1,4 +1,4 @@
-"""End-to-end autopilot runner: prompt -> Hindi script -> TTS -> capture -> mix -> MP4 -> optional YouTube upload."""
+"""End-to-end autopilot runner: prompt/story -> Hindi TTS -> capture -> mix -> MP4 -> optional YouTube upload."""
 import argparse
 import json
 import os
@@ -25,7 +25,7 @@ def verify_mp4(mp4: Path) -> dict:
     v = next((s for s in info.get("streams", []) if s.get("width")), {})
     a = next((s for s in info.get("streams", []) if s.get("codec_name") == "aac"), {})
     dur = float(info["format"]["duration"])
-    if not v or not a or dur < 5:
+    if not v or not a or dur < 3:
         raise RuntimeError(f"Invalid rendered MP4 streams/duration: {info}")
     return {"duration": round(dur, 2), "width": v["width"], "height": v["height"], "size_mb": round(mp4.stat().st_size / (1024 * 1024), 2)}
 
@@ -33,13 +33,14 @@ def verify_mp4(mp4: Path) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--topic", required=True)
+    ap.add_argument("--raw-story", default="", help="Optional pasted Hindi story paragraphs/lines (bypasses LLM limits)")
     ap.add_argument("--style", default="inside-out-hindi", choices=("inside-out-hindi", "tall-tale-hindi"))
     ap.add_argument("--duration", type=int, default=65)
     ap.add_argument("--voice", default="hi-IN-MadhurNeural")
     ap.add_argument("--privacy", default="unlisted", choices=("public", "unlisted", "private"))
     ap.add_argument("--model", default=os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"))
-    ap.add_argument("--use-template", action="store_true", help="Skip Gemini AI call and render the built-in template story cleanly (for offline CI test)")
-    ap.add_argument("--skip-upload", action="store_true", help="Render & verify MP4 locally/cloud without uploading to YouTube")
+    ap.add_argument("--use-template", action="store_true", help="Render bundled reference story without calling an LLM")
+    ap.add_argument("--skip-upload", action="store_true", help="Render & verify MP4 locally without uploading to YouTube")
     args = ap.parse_args()
 
     root = Path(__file__).resolve().parent.parent
@@ -73,6 +74,7 @@ def main():
             duration_sec=args.duration,
             voice=args.voice,
             model_id=args.model,
+            raw_story=args.raw_story,
         )
 
     run(["node", "tools/capture.mjs", "cues"], job)

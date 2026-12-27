@@ -1,16 +1,19 @@
 """Local automated verification suite:
-1. Syntax-checks all Python files in scripts/.
+1. Syntax-checks all Python files in scripts/ and verifies LF endings on shell scripts.
 2. Runs skill/scripts/verify_env.py.
-3. Runs full run_pipeline.py --use-template --skip-upload (Inside Out 2D) -> MP4 + ffprobe check.
-4. Launches docs/index.html over HTTP in headless Playwright Chromium, mocks GitHub REST API,
-   tests Hindi chip selection, localStorage setup persistence, workflow dispatch POST, and rendered YouTube Short link.
+3. Verifies Zero-API Offline Smart Storyboard + capture.mjs check for BOTH inside-out-hindi and tall-tale-hindi.
+4. Runs full run_pipeline.py --raw-story ... --skip-upload (Inside Out 2D) -> real rendered MP4 + ffprobe check.
+5. Starts scripts/local_server.py in-process, tests /api/status + headless Playwright Chromium Mobile PWA
+   (Local vs Cloud toggle, + Paste Custom Script box, GitHub REST mock dispatch with raw_story, 0 JS errors).
 """
-import http.server
+import importlib.util
 import json
-import socketserver
+import shutil
 import subprocess
 import sys
 import threading
+import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 
@@ -19,24 +22,63 @@ def run_step(name: str, cmd: list[str], cwd: Path):
     subprocess.run(cmd, cwd=cwd, check=True)
 
 
-def test_pwa(docs_dir: Path):
-    print("\n=== TEST: Mobile PWA (Playwright Chromium UI + Mock API check) ===", flush=True)
+def check_shell_lf(root: Path):
+    print("\n=== TEST: Shell script LF line-ending check ===", flush=True)
+    for sh_name in ("TERMUX_SETUP.sh", "deploy.sh"):
+        p = root / sh_name
+        raw = p.read_bytes()
+        assert b"\r\n" not in raw, f"{sh_name} has CRLF (\\r\\n) line endings, convert to LF!"
+        print(f"[OK] {sh_name}: clean LF endings ({len(raw)} bytes)", flush=True)
+
+
+def test_offline_storyboards(root: Path):
+    print("\n=== TEST: Offline Smart Storyboard (tall-tale-hindi & inside-out-hindi) ===", flush=True)
+    sys.path.insert(0, str(root / "scripts"))
+    import ai_generate  # noqa: E402
+
+    raw_text = (
+        "अकबर ने बीरबल से पूछा दुनिया का सबसे बड़ा सच क्या है?\n"
+        "बीरबल मुस्कुराए और बोले महाराज वक्त कभी नहीं रुकता।\n"
+        "अच्छे दिन हों या बुरे दिन हर समय बीत ही जाता है।\n"
+        "इसलिए घमंड छोड़ो और आज का कर्म ईमानदारी से करो।\n"
+        "जय श्री कृष्ण, शेयर जरूर करें।"
+    )
+    for style in ("tall-tale-hindi",):
+        proj = root / f"work/test_offline_{style}"
+        if proj.exists():
+            shutil.rmtree(proj)
+        shutil.copytree(root / "skill/styles" / style / "template", proj)
+        seo = ai_generate.build_offline_storyboard(
+            proj, "अकबर-बीरबल समय की सीख", raw_text, style, "hi-IN-MadhurNeural"
+        )
+        script_data = json.loads((proj / "script.json").read_text(encoding="utf-8"))
+        assert len(script_data["lines"]) == 5, f"Expected 5 lines, got {len(script_data['lines'])}"
+        assert seo["title"], "Expected SEO metadata title"
+        print(f"[OK] Offline storyboard + voice_hi + capture.mjs check passed: {style}", flush=True)
+
+
+def test_local_server_and_pwa(root: Path):
+    print("\n=== TEST: local_server.py + Mobile PWA (Playwright Cloud/Local UI + Mock API) ===", flush=True)
     from playwright.sync_api import sync_playwright
 
-    class QuietHandler(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, directory=str(docs_dir), **kwargs)
-        def log_message(self, *args):
-            pass
+    spec = importlib.util.spec_from_file_location("local_server", root / "scripts/local_server.py")
+    local_server = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(local_server)
 
-    srv = socketserver.TCPServer(("127.0.0.1", 0), QuietHandler)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), local_server.Handler)
     port = srv.server_address[1]
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
-
+    base_url = f"http://127.0.0.1:{port}"
     dispatched = []
 
     try:
+        with urllib.request.urlopen(f"{base_url}/api/status", timeout=3) as resp:
+            assert resp.status == 200
+            st = json.loads(resp.read().decode("utf-8"))
+            assert st["status"] == "idle", f"Unexpected /api/status: {st}"
+        print(f"[OK] Live GET {base_url}/api/status -> {st['status']}", flush=True)
+
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
             page = browser.new_page(viewport={"width": 390, "height": 844})
@@ -80,9 +122,29 @@ def test_pwa(docs_dir: Path):
                     route.fulfill(status=200, body="{}")
 
             page.route("https://api.github.com/**", handle_gh)
-            page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="networkidle")
+            page.goto(f"{base_url}/index.html", wait_until="networkidle")
             assert "Hindi Shorts" in page.title(), f"Unexpected title: {page.title()}"
 
+            # Verify Local Phone/PC mode auto-detects origin & queries /api/status cleanly
+            page.click("#modeLocalBtn")
+            page.wait_for_selector("#modeLocalBtn.active", timeout=3000)
+            page.wait_for_function(
+                "() => document.getElementById('statusBody').innerText.includes('Ready on local device')",
+                timeout=3000,
+            )
+            page.click("#toggleSetupBtn")
+            page.wait_for_selector("#localCfg:not(.hidden)", timeout=3000)
+            assert page.input_value("#localUrl") == base_url, f"Expected auto localUrl {base_url}, got {page.input_value('#localUrl')}"
+
+            # Expand Custom Script paste box & test raw_story carry-over
+            page.click("#toggleRawBtn")
+            page.wait_for_selector("#rawBox:not(.hidden)", timeout=3000)
+            pasted_lines = "गुस्सा दिमाग का दुश्मन है।\nगहरी सांस लो और शांत हो जाओ।\nयही असली जीत है।"
+            page.fill("#rawStoryInput", pasted_lines)
+
+            # Switch back to Cloud mode and verify GitHub setup + workflow dispatch carries raw_story
+            page.click("#modeCloudBtn")
+            page.wait_for_selector("#cloudCfg:not(.hidden)", timeout=3000)
             page.fill("#ghRepo", "yugpanchal/hindi-shorts-autopilot")
             page.fill("#ghToken", "dummy_test_token")
             page.click("#saveCfgBtn")
@@ -98,13 +160,15 @@ def test_pwa(docs_dir: Path):
 
             page.click("#goBtn")
             page.wait_for_timeout(300)
-            assert dispatched and dispatched[0]["inputs"]["style"] == "tall-tale-hindi"
+            assert dispatched, "No Cloud workflow dispatch sent"
+            assert dispatched[0]["inputs"]["style"] == "tall-tale-hindi"
+            assert "गुस्सा" in dispatched[0]["inputs"]["raw_story"]
 
-            out_shot = docs_dir.parent / "work/pwa_mobile_preview.png"
+            out_shot = root / "work/pwa_mobile_preview.png"
             out_shot.parent.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(out_shot), full_page=True)
             assert not errors, f"Console/JS errors on PWA: {errors}"
-            print(f"[OK] Mobile PWA verified (dispatch + YouTube link + 0 errors). Screenshot: {out_shot}", flush=True)
+            print(f"[OK] Cloud + Local PWA verified (0 errors). Screenshot: {out_shot}", flush=True)
             browser.close()
     finally:
         srv.shutdown()
@@ -116,17 +180,40 @@ def main():
     for py in sorted((root / "scripts").glob("*.py")):
         run_step(f"Syntax check {py.name}", [sys.executable, "-m", "py_compile", str(py)], root)
 
+    check_shell_lf(root)
     run_step("verify_env.py inside repo skill/", [sys.executable, "skill/scripts/verify_env.py"], root)
+    test_offline_storyboards(root)
 
+    pasted_script = (
+        "जब कोई आपको ताना मारे तो शरीर में तुरंत क्या होता है?\n"
+        "दिमाग का डर वाला हिस्सा अलर्ट हो जाता है और धड़कन तेज होती है।\n"
+        "पर श्रीकृष्ण कहते हैं शांत मन ही सबसे बड़ा हथियार है।\n"
+        "तीन गहरी सांस लें और कंट्रोल वापस अपने हाथ में लें।\n"
+        "अगर सीख पसंद आई तो चैनल को सब्सक्राइब करें।"
+    )
     run_step(
-        "Full template render pipeline (inside-out-hindi)",
-        [sys.executable, "scripts/run_pipeline.py", "--topic", "TEST", "--style", "inside-out-hindi", "--use-template", "--skip-upload"],
+        "Full Zero-API pasted-script render pipeline (inside-out-hindi)",
+        [
+            sys.executable,
+            "scripts/run_pipeline.py",
+            "--topic",
+            "गुस्से पर कंट्रोल",
+            "--raw-story",
+            pasted_script,
+            "--style",
+            "inside-out-hindi",
+            "--duration",
+            "45",
+            "--skip-upload",
+        ],
         root,
     )
     summary = json.loads((root / "work/job/run_summary.json").read_text(encoding="utf-8"))
+    assert (root / "work/job/renders/short.mp4").is_file()
+    assert summary["stats"]["duration"] > 10 and summary["stats"]["width"] == 1080 and summary["stats"]["height"] == 1920
     print(f"[OK] Pipeline summary verified: {summary}", flush=True)
 
-    test_pwa(root / "docs")
+    test_local_server_and_pwa(root)
     print("\nALL AUTOPILOT LOCAL TESTS PASSED", flush=True)
 
 

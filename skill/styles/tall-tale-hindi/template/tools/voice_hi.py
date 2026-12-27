@@ -42,7 +42,7 @@ def trim(x: np.ndarray, thr: float = 0.006):
 async def synth_sentence(text: str, voice: str, rate: str, pitch: str, tmp_dir: Path, idx: int):
     raw_mp3 = tmp_dir / f"sent_{idx:02d}.mp3"
     raw_wav = tmp_dir / f"sent_{idx:02d}.wav"
-    for attempt in range(5):
+    for attempt in range(3):
         try:
             async def _fetch():
                 comm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, boundary="WordBoundary")
@@ -57,13 +57,13 @@ async def synth_sentence(text: str, voice: str, rate: str, pitch: str, tmp_dir: 
                             "e": (ch["offset"] + ch["duration"]) / 1e7,
                         })
                 return ev, aud
-            events, audio = await asyncio.wait_for(_fetch(), timeout=15.0)
+            events, audio = await asyncio.wait_for(_fetch(), timeout=20.0)
             raw_mp3.write_bytes(bytes(audio))
             break
         except Exception:
-            if attempt == 4:
+            if attempt == 2:
                 raise
-            await asyncio.sleep(1.5 + attempt)
+            await asyncio.sleep(1.5 + attempt * 1.5)
 
     subprocess.run(
         [
@@ -113,18 +113,18 @@ def align_tokens(toks, events, dur_sent):
     return times
 
 
-async def run(proj: Path):
-    S = json.loads((proj / "script.json").read_text(encoding="utf-8"))
-    voice = S.get("voice", "hi-IN-MadhurNeural")
-    rate = S.get("rate", "+10%")
-    pitch = S.get("pitch", "+0Hz")
-
-    groups, cur = [], []
+async def _synth_track(proj: Path, S: dict, voice: str, rate: str, pitch: str):
+    """Synthesize all lines in batched chunks using a single consistent Hindi neural voice."""
+    groups, cur, cur_chars = [], [], 0
     for i, ln in enumerate(S["lines"]):
+        txt = ln["text"].strip()
         cur.append(i)
-        if re.search(r"[।.?!][\"')]*$", ln["text"].strip()) or ln.get("break") or i == len(S["lines"]) - 1:
+        cur_chars += len(txt)
+        explicit_gap = ln.get("gap") is not None or ln.get("break")
+        end_sent = bool(re.search(r"[।.?!][\"')]*$", txt))
+        if ln.get("break") or i == len(S["lines"]) - 1 or (end_sent and (explicit_gap or cur_chars >= 280)):
             groups.append(cur)
-            cur = []
+            cur, cur_chars = [], 0
 
     out_chunks = [np.zeros(int(float(S.get("lead", 0.35)) * SR))]
     t = len(out_chunks[0]) / SR
@@ -134,6 +134,8 @@ async def run(proj: Path):
     with tempfile.TemporaryDirectory() as td:
         tmp_dir = Path(td)
         for gi, g in enumerate(groups):
+            if gi > 0:
+                await asyncio.sleep(0.35)
             sent_text = " ".join(S["lines"][i]["text"].strip() for i in g)
             x, events = await synth_sentence(sent_text, voice, rate, pitch, tmp_dir, gi)
             dur_s = len(x) / SR
@@ -148,18 +150,21 @@ async def run(proj: Path):
 
             for j, i in enumerate(g):
                 lws = by_line[i]
-                if j == 0:
-                    a = 0.0
+                if not lws:
+                    a, b = 0.0, dur_s
                 else:
-                    prev_end = by_line[g[j - 1]][-1][2]
-                    cur_start = lws[0][1]
-                    a = (prev_end + cur_start) / 2 if cur_start >= prev_end else cur_start
-                if j == len(g) - 1:
-                    b = dur_s
-                else:
-                    cur_end = lws[-1][2]
-                    next_start = by_line[g[j + 1]][0][1]
-                    b = (cur_end + next_start) / 2 if next_start >= cur_end else cur_end
+                    if j == 0 or not by_line[g[j - 1]]:
+                        a = 0.0
+                    else:
+                        prev_end = by_line[g[j - 1]][-1][2]
+                        cur_start = lws[0][1]
+                        a = (prev_end + cur_start) / 2 if cur_start >= prev_end else cur_start
+                    if j == len(g) - 1 or not by_line[g[j + 1]]:
+                        b = dur_s
+                    else:
+                        cur_end = lws[-1][2]
+                        next_start = by_line[g[j + 1]][0][1]
+                        b = (cur_end + next_start) / 2 if next_start >= cur_end else cur_end
 
                 lines_out[i] = {
                     "i": i,
@@ -197,6 +202,23 @@ async def run(proj: Path):
         encoding="utf-8",
     )
     print(f"data/narration.wav ({dur:.2f} s, {voice} {rate}) · {len(words_out)} words synced.")
+
+
+async def run(proj: Path):
+    S = json.loads((proj / "script.json").read_text(encoding="utf-8"))
+    voice = S.get("voice", "hi-IN-MadhurNeural")
+    rate = S.get("rate", "+10%")
+    pitch = S.get("pitch", "+0Hz")
+    alt_voice = "hi-IN-SwaraNeural" if voice != "hi-IN-SwaraNeural" else "hi-IN-MadhurNeural"
+
+    for candidate in (voice, alt_voice):
+        try:
+            await _synth_track(proj, S, candidate, rate, pitch)
+            return
+        except Exception as exc:
+            if candidate == alt_voice:
+                raise
+            print(f"[VOICE] {candidate} unavailable ({type(exc).__name__}); retrying full track with {alt_voice}...", flush=True)
 
 
 if __name__ == "__main__":

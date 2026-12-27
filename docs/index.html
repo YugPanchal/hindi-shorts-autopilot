@@ -20,19 +20,25 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
       padding: 16px 16px 40px; max-width: 520px; margin-inline: auto;
     }
-    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
     h1 { font-size: 20px; margin: 0; display: flex; align-items: center; gap: 8px; }
     .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; background: rgba(255,212,59,0.14); color: var(--gold); font-weight: 700; }
     .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 10px; font-size: 13px; cursor: pointer; }
+    .mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .mode-tab {
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+      padding: 10px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .mode-tab.active { border-color: var(--gold); color: var(--gold); background: rgba(255,212,59,0.08); }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
     label { display: block; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.4px; }
     textarea, input, select {
       width: 100%; background: #0d111b; color: var(--text); border: 1px solid var(--border);
       border-radius: 12px; padding: 12px; font-size: 15px; font-family: inherit;
     }
-    textarea { min-height: 92px; resize: vertical; }
+    textarea { min-height: 82px; resize: vertical; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-    .mic-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+    .mic-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
     .btn-mic {
       flex: 0 0 auto; background: #1c2438; border: 1px solid var(--border); color: var(--gold);
       border-radius: 10px; padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
@@ -44,10 +50,7 @@
     }
     .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-    .chip {
-      font-size: 12px; background: #101522; border: 1px solid var(--border); color: var(--muted);
-      padding: 6px 10px; border-radius: 99px; cursor: pointer;
-    }
+    .chip { font-size: 12px; background: #101522; border: 1px solid var(--border); color: var(--muted); padding: 6px 10px; border-radius: 99px; cursor: pointer; }
     .status-box { font-size: 14px; line-height: 1.5; }
     .pill { display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; }
     .p-wait { background: rgba(255,212,59,0.16); color: var(--gold); }
@@ -57,22 +60,34 @@
       display: block; text-align: center; margin-top: 10px; padding: 12px; border-radius: 12px;
       background: #ff0033; color: #fff; text-decoration: none; font-weight: 700;
     }
+    video { width: 100%; max-height: 420px; border-radius: 12px; margin-top: 10px; background: #000; }
     .hidden { display: none; }
     .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Hindi Shorts <span class="badge">$0 CLOUD</span></h1>
+    <h1>Hindi Shorts <span class="badge">$0 STUDIO</span></h1>
     <button id="toggleSetupBtn" class="btn-ghost" type="button">Setup</button>
   </header>
 
+  <div class="mode-tabs">
+    <button id="modeCloudBtn" class="mode-tab active" type="button">☁️ Cloud (Laptop Off)</button>
+    <button id="modeLocalBtn" class="mode-tab" type="button">📱 Local Phone / PC</button>
+  </div>
+
   <section id="setupCard" class="card hidden">
-    <label for="ghRepo">GitHub Repository (owner/repo)</label>
-    <input id="ghRepo" placeholder="username/hindi-shorts-autopilot" />
-    <label for="ghToken" style="margin-top:12px;">GitHub Fine-Grained Token (Actions Read/Write)</label>
-    <input id="ghToken" type="password" placeholder="github_pat_..." />
-    <div class="hint">Saved strictly on your phone (browser localStorage). Zero server storage.</div>
+    <div id="cloudCfg">
+      <label for="ghRepo">GitHub Repository (owner/repo)</label>
+      <input id="ghRepo" placeholder="username/hindi-shorts-autopilot" />
+      <label for="ghToken" style="margin-top:12px;">GitHub Fine-Grained Token (Actions Read/Write)</label>
+      <input id="ghToken" type="password" placeholder="github_pat_..." />
+    </div>
+    <div id="localCfg" class="hidden" style="margin-top:10px;">
+      <label for="localUrl">Local Server URL (Phone Termux or PC Wi-Fi)</label>
+      <input id="localUrl" placeholder="http://127.0.0.1:8787" />
+    </div>
+    <div class="hint">Saved locally on your device only.</div>
     <button id="saveCfgBtn" class="btn-primary" type="button" style="margin-top:12px;padding:11px;">Save Connection</button>
   </section>
 
@@ -81,8 +96,15 @@
     <textarea id="topicInput" placeholder="जैसे: तेनालीराम और सोने की बिल्ली — 60s मज़ेदार कहानी"></textarea>
     <div class="mic-row">
       <button id="micBtn" class="btn-mic" type="button">🎤 Speak Prompt</button>
-      <span id="micStatus" class="hint" style="margin:0;">Tap mic &amp; speak in Hindi</span>
+      <button id="toggleRawBtn" class="btn-ghost" type="button" style="padding:8px 10px;font-size:12px;">+ Paste Custom Script (0 AI Quota)</button>
     </div>
+    <div id="micStatus" class="hint" style="margin-top:4px;">Tap mic &amp; speak in Hindi</div>
+
+    <div id="rawBox" class="hidden" style="margin-top:10px;">
+      <label for="rawStoryInput">Optional Full Hindi Story Lines (Bypass AI Limits)</label>
+      <textarea id="rawStoryInput" placeholder="हर वाक्य नई लाइन या पूर्णविराम (।) से अलग लिखें — ChatGPT/Claude से कॉपी कर सकते हैं।"></textarea>
+    </div>
+
     <div class="chips" id="presetChips">
       <button type="button" class="chip" data-topic="गीता और विज्ञान: डर लगने पर दिमाग़ में क्या होता है?" data-style="inside-out-hindi">गीता + विज्ञान (डर)</button>
       <button type="button" class="chip" data-topic="अकबर-बीरबल: बिना छुए छोटी लकीर बड़ी कैसे हुई?" data-style="tall-tale-hindi">अकबर-बीरबल कहानी</button>
@@ -129,20 +151,28 @@
 
   <section class="card status-box" id="statusCard">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong>Latest Cloud Job</strong>
+      <strong id="statusTitle">Latest Cloud Job</strong>
       <button id="refreshBtn" class="btn-ghost" type="button" style="padding:5px 10px;">Refresh</button>
     </div>
-    <div id="statusBody" class="hint" style="margin-top:10px;">Ready. Tap "Make Video" to trigger GitHub cloud worker.</div>
+    <div id="statusBody" class="hint" style="margin-top:10px;">Ready. Tap "Make Video" to trigger build.</div>
   </section>
 
   <script>
     const els = {
+      modeCloudBtn: document.getElementById('modeCloudBtn'),
+      modeLocalBtn: document.getElementById('modeLocalBtn'),
+      cloudCfg: document.getElementById('cloudCfg'),
+      localCfg: document.getElementById('localCfg'),
       setupCard: document.getElementById('setupCard'),
       toggleSetupBtn: document.getElementById('toggleSetupBtn'),
       ghRepo: document.getElementById('ghRepo'),
       ghToken: document.getElementById('ghToken'),
+      localUrl: document.getElementById('localUrl'),
       saveCfgBtn: document.getElementById('saveCfgBtn'),
       topicInput: document.getElementById('topicInput'),
+      rawBox: document.getElementById('rawBox'),
+      toggleRawBtn: document.getElementById('toggleRawBtn'),
+      rawStoryInput: document.getElementById('rawStoryInput'),
       micBtn: document.getElementById('micBtn'),
       micStatus: document.getElementById('micStatus'),
       styleSelect: document.getElementById('styleSelect'),
@@ -151,8 +181,12 @@
       privacySelect: document.getElementById('privacySelect'),
       goBtn: document.getElementById('goBtn'),
       refreshBtn: document.getElementById('refreshBtn'),
+      statusTitle: document.getElementById('statusTitle'),
       statusBody: document.getElementById('statusBody'),
     };
+
+    let runMode = localStorage.getItem('hs_mode') || (location.port === '8787' ? 'local' : 'cloud');
+    let pollTimer = null;
 
     function guessRepo() {
       const m = location.hostname.match(/^([^.]+)\.github\.io$/);
@@ -160,21 +194,38 @@
       return (m && seg) ? `${m[1]}/${seg}` : '';
     }
 
+    function applyModeUI() {
+      const isLocal = runMode === 'local';
+      els.modeCloudBtn.classList.toggle('active', !isLocal);
+      els.modeLocalBtn.classList.toggle('active', isLocal);
+      els.cloudCfg.classList.toggle('hidden', isLocal);
+      els.localCfg.classList.toggle('hidden', !isLocal);
+      els.statusTitle.textContent = isLocal ? 'Latest Local Build' : 'Latest Cloud Job';
+    }
+
     function loadCfg() {
       const savedRepo = localStorage.getItem('hs_repo') || guessRepo();
       const savedTok = localStorage.getItem('hs_tok') || '';
+      const savedLocal = localStorage.getItem('hs_local') || (location.port ? location.origin : 'http://127.0.0.1:8787');
       els.ghRepo.value = savedRepo;
       els.ghToken.value = savedTok;
-      if (!savedRepo || !savedTok) els.setupCard.classList.remove('hidden');
-      return { repo: savedRepo, tok: savedTok };
+      els.localUrl.value = savedLocal;
+      applyModeUI();
+      if (runMode === 'cloud' && (!savedRepo || !savedTok)) els.setupCard.classList.remove('hidden');
+      return { repo: savedRepo, tok: savedTok, local: savedLocal.replace(/\/+$/, '') };
     }
 
+    els.modeCloudBtn.onclick = () => { runMode = 'cloud'; localStorage.setItem('hs_mode', 'cloud'); applyModeUI(); pollStatus(); };
+    els.modeLocalBtn.onclick = () => { runMode = 'local'; localStorage.setItem('hs_mode', 'local'); els.setupCard.classList.add('hidden'); applyModeUI(); pollStatus(); };
     els.toggleSetupBtn.onclick = () => els.setupCard.classList.toggle('hidden');
+    els.toggleRawBtn.onclick = () => els.rawBox.classList.toggle('hidden');
+
     els.saveCfgBtn.onclick = () => {
       localStorage.setItem('hs_repo', els.ghRepo.value.trim());
       localStorage.setItem('hs_tok', els.ghToken.value.trim());
+      localStorage.setItem('hs_local', els.localUrl.value.trim());
       els.setupCard.classList.add('hidden');
-      pollLatestRun();
+      pollStatus();
     };
 
     document.querySelectorAll('#presetChips .chip').forEach((btn) => {
@@ -184,7 +235,6 @@
       };
     });
 
-    // Hindi Speech-to-Text Mic
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) {
       els.micBtn.disabled = true;
@@ -193,15 +243,8 @@
       const rec = new SpeechRec();
       rec.lang = 'hi-IN';
       rec.interimResults = false;
-      els.micBtn.onclick = () => {
-        els.micBtn.classList.add('listening');
-        els.micStatus.textContent = 'Listening (Hindi)...';
-        rec.start();
-      };
-      rec.onresult = (e) => {
-        els.topicInput.value = e.results[0][0].transcript;
-        els.micStatus.textContent = 'Captured!';
-      };
+      els.micBtn.onclick = () => { els.micBtn.classList.add('listening'); els.micStatus.textContent = 'Listening (Hindi)...'; rec.start(); };
+      rec.onresult = (e) => { els.topicInput.value = e.results[0][0].transcript; els.micStatus.textContent = 'Captured!'; };
       rec.onerror = () => { els.micStatus.textContent = 'Mic error/cancelled'; };
       rec.onend = () => els.micBtn.classList.remove('listening');
     }
@@ -222,10 +265,30 @@
       return r.status === 204 ? null : r;
     }
 
-    let pollTimer = null;
-    async function pollLatestRun() {
-      const { repo, tok } = loadCfg();
-      if (!repo || !tok) return;
+    async function pollStatus() {
+      clearTimeout(pollTimer);
+      const cfg = loadCfg();
+      if (runMode === 'local') {
+        try {
+          const st = await (await fetch(`${cfg.local}/api/status`)).json();
+          const pill = st.status === 'completed' ? '<span class="pill p-ok">COMPLETED</span>'
+            : st.status === 'failed' ? '<span class="pill p-err">FAILED</span>'
+            : st.status === 'running' ? '<span class="pill p-wait">RUNNING</span>'
+            : '<span class="pill p-ok">LOCAL READY</span>';
+          let extra = '';
+          if (st.status === 'completed' && st.summary) {
+            const yt = st.summary.youtube_url ? `<a class="yt-btn" href="${st.summary.youtube_url}" target="_blank" rel="noopener">▶ Watch Short on YouTube</a>` : '';
+            extra = `<video controls playsinline src="${cfg.local}/api/preview/short.mp4?ts=${Date.now()}"></video>${yt}`;
+          }
+          els.statusBody.innerHTML = `${pill} ${st.message || ''}${extra}`;
+          if (st.status === 'running') pollTimer = setTimeout(pollStatus, 4000);
+        } catch (err) {
+          els.statusBody.innerHTML = `<span class="pill p-err">OFFLINE</span> Start <code>python scripts/local_server.py</code> on Termux or PC.`;
+        }
+        return;
+      }
+
+      if (!cfg.repo || !cfg.tok) return;
       try {
         const res = await (await ghFetch('/actions/workflows/generate_and_upload.yml/runs?per_page=1')).json();
         const run = res.workflow_runs?.[0];
@@ -240,19 +303,14 @@
             const jobs = await (await ghFetch(`/actions/runs/${run.id}/jobs`)).json();
             const jid = jobs.jobs?.[0]?.id;
             if (jid) {
-              const logRes = await ghFetch(`/actions/jobs/${jid}/logs`);
-              const txt = await logRes.text();
+              const txt = await (await ghFetch(`/actions/jobs/${jid}/logs`)).text();
               const m = txt.match(/https:\/\/www\.youtube\.com\/shorts\/[A-Za-z0-9_-]+/);
               if (m) ytHtml = `<a class="yt-btn" href="${m[0]}" target="_blank" rel="noopener">▶ Watch Short on YouTube</a>`;
             }
           } catch {}
         }
         els.statusBody.innerHTML = `${st} <strong>Run #${run.run_number}</strong><br><span class="hint">${new Date(run.updated_at).toLocaleString()}</span><br><a href="${run.html_url}" target="_blank" rel="noopener" style="color:var(--gold);font-size:13px;">View Cloud Logs &amp; MP4 Artifact →</a>${ytHtml}`;
-
-        if (run.status !== 'completed') {
-          clearTimeout(pollTimer);
-          pollTimer = setTimeout(pollLatestRun, 10000);
-        }
+        if (run.status !== 'completed') pollTimer = setTimeout(pollStatus, 10000);
       } catch (err) {
         els.statusBody.innerHTML = `<span class="pill p-err">ERROR</span> ${err.message}`;
       }
@@ -260,26 +318,34 @@
 
     els.goBtn.onclick = async () => {
       const topic = els.topicInput.value.trim();
+      const raw_story = els.rawStoryInput.value.trim();
       if (!topic) { alert('Please enter or speak a Hindi story prompt first.'); return; }
       els.goBtn.disabled = true;
-      els.statusBody.innerHTML = '<span class="pill p-wait">DISPATCHING</span> Sending job to GitHub cloud...';
+      const payload = {
+        topic,
+        raw_story,
+        style: els.styleSelect.value,
+        duration_sec: els.durSelect.value,
+        voice: els.voiceSelect.value,
+        privacy: els.privacySelect.value,
+        skip_upload: false,
+      };
       try {
-        await ghFetch('/actions/workflows/generate_and_upload.yml/dispatches', {
-          method: 'POST',
-          body: JSON.stringify({
-            ref: 'main',
-            inputs: {
-              topic,
-              style: els.styleSelect.value,
-              duration_sec: els.durSelect.value,
-              voice: els.voiceSelect.value,
-              privacy: els.privacySelect.value,
-              skip_upload: false,
-            },
-          }),
-        });
-        els.statusBody.innerHTML = '<span class="pill p-wait">QUEUED</span> Cloud worker started! Polling status (you can close your phone)...';
-        setTimeout(pollLatestRun, 3500);
+        if (runMode === 'local') {
+          const { local } = loadCfg();
+          const r = await fetch(`${local}/api/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          if (!r.ok) throw new Error(await r.text());
+          els.statusBody.innerHTML = '<span class="pill p-wait">RUNNING</span> Local render started...';
+          setTimeout(pollStatus, 2500);
+        } else {
+          els.statusBody.innerHTML = '<span class="pill p-wait">DISPATCHING</span> Sending job to GitHub cloud...';
+          await ghFetch('/actions/workflows/generate_and_upload.yml/dispatches', {
+            method: 'POST',
+            body: JSON.stringify({ ref: 'main', inputs: payload }),
+          });
+          els.statusBody.innerHTML = '<span class="pill p-wait">QUEUED</span> Cloud worker started! You can close your phone...';
+          setTimeout(pollStatus, 3500);
+        }
       } catch (err) {
         els.statusBody.innerHTML = `<span class="pill p-err">FAILED</span> ${err.message}`;
       } finally {
@@ -287,10 +353,10 @@
       }
     };
 
-    els.refreshBtn.onclick = pollLatestRun;
+    els.refreshBtn.onclick = pollStatus;
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
     loadCfg();
-    pollLatestRun();
+    pollStatus();
   </script>
 </body>
 </html>
